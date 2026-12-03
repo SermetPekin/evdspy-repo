@@ -9,6 +9,7 @@ Basic usage:
 .. code-block:: python
 
 
+    from evdspy import get_series , get_series_exp 
     index = """
     TP.DK.USD.A
     TP.DK.EUR.A
