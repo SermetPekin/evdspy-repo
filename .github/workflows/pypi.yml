@@ -1,10 +1,10 @@
-name: Ubuntu/Mac [py3.10-3.14]
+name: Ubuntu [py3.10, 3.15]
 
 on:
   push:
     paths:
       - "**.py"
-      - "*.yml"
+      - "**.yml"
       - "pyproject.toml"
   pull_request:
     branches: ["main"]
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.10", "3.15"]
 
     steps:
       - name: Checkout code
@@ -25,6 +25,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
 
       - name: Install local package in clean runtime venv (without pytest)
         run: |
@@ -39,15 +40,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install pytest
           pip install .
-          pytest -v -m "not live" \
-            evdspy/EVDSlocal/tests/test_frequency.py \
-            evdspy/EVDSlocal/tests/test_v220_improvements.py \
-            evdspy/EVDSlocal/tests/test_multifreq_edge_cases.py \
-            evdspy/EVDSlocal/tests/test_v230_features.py \
-            evdspy/EVDSlocal/tests/test_packaging_and_runtime.py
+          pytest -v -m "not live" evdspy/EVDSlocal/tests/test_frequency.py evdspy/EVDSlocal/tests/test_v220_improvements.py evdspy/EVDSlocal/tests/test_multifreq_edge_cases.py evdspy/EVDSlocal/tests/test_v230_features.py evdspy/EVDSlocal/tests/test_packaging_and_runtime.py
 
       - name: Run live EVDS integration tests
-        if: env.EVDS_API_KEY != ''
+        if: matrix.python-version == '3.15'
         env:
           EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
         run: pytest -v -m live evdspy/EVDSlocal/tests/test_live_evds.py

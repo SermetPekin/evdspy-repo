@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.10", "3.15"]
 
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +20,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
@@ -31,9 +32,4 @@ jobs:
           flake8 evdspy --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
       - name: Test offline suite
         run: |
-          pytest -v -m "not live" \
-            evdspy/EVDSlocal/tests/test_frequency.py \
-            evdspy/EVDSlocal/tests/test_v220_improvements.py \
-            evdspy/EVDSlocal/tests/test_multifreq_edge_cases.py \
-            evdspy/EVDSlocal/tests/test_v230_features.py \
-            evdspy/EVDSlocal/tests/test_packaging_and_runtime.py
+          pytest -v -m "not live" evdspy/EVDSlocal/tests/test_frequency.py evdspy/EVDSlocal/tests/test_v220_improvements.py evdspy/EVDSlocal/tests/test_multifreq_edge_cases.py evdspy/EVDSlocal/tests/test_v230_features.py evdspy/EVDSlocal/tests/test_packaging_and_runtime.py

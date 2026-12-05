@@ -6,7 +6,58 @@ on:
       - 'v*'
 
 jobs:
-  build-and-publish:
+  test:
+    name: Test (${{ matrix.os }}, py${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.10", "3.15"]
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
+      - name: Build wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+      - name: Verify wheel in clean venv WITHOUT pytest (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          python -m venv /tmp/clean-smoke-venv
+          /tmp/clean-smoke-venv/bin/pip install --upgrade pip
+          /tmp/clean-smoke-venv/bin/pip install dist/*.whl
+          /tmp/clean-smoke-venv/bin/python -c "import evdspy; from evdspy import get_series, get_series_exp, get_metadata, EvdsClient, search_series; assert get_series('TP.DK.USD.A.YTL', start_date='2024-01-01', frequency='month', debug=True).frequency == 'monthly'; print('Clean runtime OK:', evdspy.__version__)"
+          /tmp/clean-smoke-venv/bin/evdspy help
+      - name: Verify wheel in clean venv WITHOUT pytest (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m venv C:\clean-smoke-venv
+          C:\clean-smoke-venv\Scripts\pip.exe install --upgrade pip
+          $whl = (Get-Item dist\*.whl).FullName
+          C:\clean-smoke-venv\Scripts\pip.exe install $whl
+          C:\clean-smoke-venv\Scripts\python.exe -c "import evdspy; from evdspy import get_series, get_series_exp, get_metadata, EvdsClient, search_series; assert get_series('TP.DK.USD.A.YTL', start_date='2024-01-01', frequency='month', debug=True).frequency == 'monthly'; print('Clean runtime OK:', evdspy.__version__)"
+          C:\clean-smoke-venv\Scripts\evdspy.exe help
+      - name: Run offline unit & packaging tests
+        run: |
+          python -m pip install pytest
+          python -m pip install .
+          pytest -v -m "not live" evdspy/EVDSlocal/tests/test_frequency.py evdspy/EVDSlocal/tests/test_v220_improvements.py evdspy/EVDSlocal/tests/test_multifreq_edge_cases.py evdspy/EVDSlocal/tests/test_v230_features.py evdspy/EVDSlocal/tests/test_packaging_and_runtime.py
+      - name: Run live EVDS integration tests
+        if: runner.os == 'Linux' && matrix.python-version == '3.15'
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+        run: pytest -v -m live evdspy/EVDSlocal/tests/test_live_evds.py
+
+  publish:
+    name: Build & Publish to PyPI
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,28 +69,6 @@ jobs:
         run: pip install --upgrade pip build twine
       - name: Build package
         run: python -m build
-      - name: Verify wheel in clean venv WITHOUT pytest installed
-        run: |
-          python -m venv /tmp/clean-smoke-venv
-          /tmp/clean-smoke-venv/bin/pip install --upgrade pip
-          /tmp/clean-smoke-venv/bin/pip install dist/*.whl
-          /tmp/clean-smoke-venv/bin/python -c "import evdspy; from evdspy import get_series, get_series_exp, get_metadata, EvdsClient, search_series; assert get_series('TP.DK.USD.A.YTL', start_date='2024-01-01', frequency='month', debug=True).frequency == 'monthly'; print('Clean runtime OK:', evdspy.__version__)"
-          /tmp/clean-smoke-venv/bin/evdspy help
-      - name: Run offline unit & packaging tests
-        run: |
-          pip install pytest
-          pip install dist/*.whl
-          pytest -v -m "not live" \
-            evdspy/EVDSlocal/tests/test_frequency.py \
-            evdspy/EVDSlocal/tests/test_v220_improvements.py \
-            evdspy/EVDSlocal/tests/test_multifreq_edge_cases.py \
-            evdspy/EVDSlocal/tests/test_v230_features.py \
-            evdspy/EVDSlocal/tests/test_packaging_and_runtime.py
-      - name: Run live EVDS integration tests
-        if: env.EVDS_API_KEY != ''
-        env:
-          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
-        run: pytest -v -m live evdspy/EVDSlocal/tests/test_live_evds.py
       - name: Check distribution metadata with twine
         run: twine check dist/*
       - name: Publish to PyPI
