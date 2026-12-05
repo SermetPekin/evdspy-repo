@@ -1,28 +1,30 @@
+Caching & ``clear_cache``
+=========================
 
-clear_cache Function
-=======================
+When ``cache=True`` is passed to ``get_series``, ``get_series_exp``, ``get_metadata``, or catalog helpers, JSON payloads are cached on disk under ``~/.cache/evdspy/json``.
 
-The ``clear_cache`` function deletes cache files that were saved inside .caches/evdspy folder 
+Cache TTL (``cache_ttl``)
+-------------------------
 
-.. code-block:: bash
+TTL is evaluated dynamically on every call:
 
-    from evdspy import clear_cache 
-    clear_cache()
-
-If cache parameter is True this function will save time by using previously saved content in caches folder. 
-default cache period is daily. It will only used if the previous successful request was made the current day.
+- ``"daily"`` (default): valid while cached on the same local calendar date.
+- ``"hourly"``: valid within the same hour.
+- ``"nocache"``: bypasses cached entries.
+- ``int`` / ``float``: lifetime in seconds.
+- ``datetime.timedelta``: custom duration (e.g. ``timedelta(hours=6)``).
 
 .. code-block:: python
 
+    from datetime import timedelta
+    from evdspy import get_series, clear_cache
 
-    index = """
-    TP.DK.USD.A
-    TP.DK.EUR.A
-    TP.DK.CHF.A
-    TP.DK.GBP.A
-    TP.DK.JPY.A
+    df = get_series(
+        "TP.DK.USD.A.YTL",
+        start_date="2024-01-01",
+        cache=True,
+        cache_ttl=timedelta(hours=6),
+    )
 
-
-    """
-    df = get_series(index, cache=True ,  start_date="01-01-2017", end_date="31-12-2017" )
-    print(df.head())
+    # Clear all cached files under ~/.cache/evdspy
+    clear_cache()

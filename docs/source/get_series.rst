@@ -1,144 +1,88 @@
 get_series Function
 ===================
 
-The ``get_series`` function fetches economic data series from a specified API and returns it formatted as a pandas DataFrame, making extensive use of various parameters to fine-tune the data retrieval process.
+The ``get_series`` function retrieves economic data series from the CBRT EVDS3 API as a ``pandas.DataFrame``.
 
 Parameters
 ----------
-index : str or tuple
-    Identifier(s) for the data series to fetch. This can be a single string for one series or a tuple of strings for multiple series.
+index : str or sequence of str
+    Series code, tuple/list of codes, multi-line template string (``#`` comments supported), or datagroup code (``bie_...``).
 
-start_date : str, optional
-    The start date for the data retrieval in 'DD-MM-YYYY' format. By default, this calls ``default_start_date_fnc()``.
+start_date : str, datetime.date, datetime.datetime, or pd.Timestamp, optional
+    Start date in ``"YYYY-MM-DD"``, ``"DD-MM-YYYY"``, or date object format. Defaults to ``default_start_date_fnc()``.
 
-end_date : str, optional
-    The end date for the data retrieval in 'DD-MM-YYYY' format. By default, this calls ``default_end_date_fnc()``.
+end_date : str, datetime.date, datetime.datetime, or pd.Timestamp, optional
+    End date in ``"YYYY-MM-DD"``, ``"DD-MM-YYYY"``, or date object format. Defaults to ``default_end_date_fnc()``.
 
-frequency : str, optional
-    The frequency at which data should be retrieved. Options include:
+frequency : str or int, optional
+    Canonical name, alias (case/spaces/``-``/``_`` ignored), or EVDS code ``1``–``8``:
+    ``daily`` (1, ``day``), ``business`` (2, ``workday``), ``weekly`` (3, ``week``),
+    ``semimonthly`` (4), ``monthly`` (5, ``month``), ``quarterly`` (6, ``quarter``),
+    ``semiannually`` (7, ``half-yearly``), ``annually`` (8, ``yearly``).
+    Unknown values raise ``ValueError``.
 
-    - **daily (1)**: Data retrieved every day.
-    - **business (2)**: Data retrieved only on business days.
-    - **weekly (3)**: Data retrieved weekly on Fridays.
-    - **semimonthly (4)**: Data retrieved twice a month.
-    - **monthly (5)**: Data retrieved once a month.
-    - **quarterly (6)**: Data retrieved every quarter.
-    - **semiannually (7)**: Data retrieved twice a year.
-    - **annual/annually (8)**: Data retrieved once a year.
+formulas : str, int, or sequence, optional
+    Per-series formula code ``0``–``8`` or name/alias: ``level`` (0), ``percentage_change``/``pct`` (1),
+    ``difference``/``diff`` (2), ``year_to_year_percent_change``/``yoy`` (3),
+    ``year_to_year_differences``/``yoy_diff`` (4), ``percentage_change_compared``/``ytd_pct`` (5),
+    ``difference_compared``/``ytd_diff`` (6), ``moving_average``/``ma`` (7), ``moving_sum``/``msum`` (8).
 
-formulas : str or tuple, optional
-    Computation methods to apply to the data series. Options include:
+aggregation : str or sequence, optional
+    Per-series aggregation: ``avg`` (``mean``), ``min``, ``max``, ``first`` (``start``),
+    ``last`` (``end``), ``sum`` (``total``).
 
-    - **level (0)**: Raw data values.
-    - **percentage change (1)**: Percent change between consecutive data points.
-    - **difference (2)**: Difference between consecutive data points.
-    - **year to year percent change (3)**: Percent change from the same date in the previous year.
-    - **year to year differences (4)**: Difference from the same date in the previous year.
-    - **percentage change compared to end-of-previous year (5)**: Percent change relative to the end of the previous year.
-    - **difference compared to end-of-previous year (6)**: Difference relative to the end of the previous year.
-    - **moving average (7)**: Moving average of data points.
-    - **moving sum (8)**: Moving sum of data points.
+paginate : bool, default True
+    Automatically pages backwards past EVDS's 1,000-row limit so long ranges never silently truncate.
 
-aggregation : str or tuple, optional
-    Aggregation methods to apply to the data, options include:
+parse_dates : bool, default True
+    Parses ``Tarih`` into period-start ``pd.Timestamp`` values across all frequencies and aggregations.
+    Pass ``False`` to keep raw EVDS date strings.
 
-    - **avg**: Average value over the specified period.
-    - **min**: Minimum value over the specified period.
-    - **max**: Maximum value over the specified period.
-    - **first**: First value within the specified period.
-    - **last**: Last value within the specified period.
-    - **sum**: Sum of all values within the specified period.
+basic : bool, default True
+    If ``True``, returns ``Tarih`` as a regular column. If ``False``, returns a ``DatetimeIndex`` named ``Tarih``.
 
-cache : bool, optional
-    If True, uses cached data when available to speed up the data retrieval process. Default is False.
+cache / cache_ttl : bool / str or timedelta, default False / "daily"
+    Enables JSON disk caching under ``~/.cache/evdspy/json`` with live TTL evaluation.
 
-proxy : str, optional
-    The URL of the proxy server to use for the requests. Default is None.
+timeout / retries : float / int, default 30.0 / 3
+    HTTP timeout in seconds and automatic retry count with backoff on ``429``/``502``/``503``/``504`` and timeouts.
 
-proxies : dict, optional
-    A dictionary of proxies to use for the request. Default is None.
-
-debug : bool, optional
-    If True, runs the function in debug mode, providing additional debug information without making a real API request. Default is False.
+proxy / proxies / no_proxy : optional
+    Proxy configuration (also reads ``http_proxy``/``https_proxy`` from ``.env``).
 
 api_key : str, optional
-    The API key required for accessing the data. Initially, it can be saved using the ``save("APIKEY")`` function or via command line with ``$ evdspy save``.
+    Explicit EVDS API key (resolved lazily from ``EVDS_API_KEY`` / ``.env`` if omitted).
+
+debug : bool, default False
+    Dry run: prints the constructed URL and returns ``RequestConfig`` without making an HTTP request.
 
 Returns
 -------
 pd.DataFrame
-    A pandas DataFrame containing the retrieved data series.
+    DataFrame with a ``Tarih`` column (or ``DatetimeIndex`` when ``basic=False``) and one float column per series.
 
 Raises
 ------
-ValueError
-    Raised if an invalid API key is provided or required parameters are missing.
+ValueError, EvdsAuthError, EvdsEmptyDataError, EvdsRequestError
 
-
-Creating a `.env` File
-=============
-
-Create a `.env` file in the root directory of your project and define your proxies as shown below:
-
-
-.. code-block:: bash 
-
-    # Example .env file content
-    EVDS_API_KEY=AxByCzDsFoGmHeIgJaKrLbMaNgOe
-    
 Examples
 --------
-Basic usage:
 
 .. code-block:: python
 
-    from evdspy import get_series 
-    index = """
-    TP.DK.USD.A
-    TP.DK.EUR.A
-    TP.DK.CHF.A
-    TP.DK.GBP.A
-    TP.DK.JPY.A
-    
-    """
+    from datetime import date
+    from evdspy import get_series
 
-    df = get_series(index,  api_key ="ABCDEFGHIJKLM" )
-    print(df.head())
+    # Long daily range (automatically paginated past 1,000 rows)
+    usd = get_series("TP.DK.USD.A.YTL", start_date="2015-01-01", end_date="2025-12-31")
 
-
-.. code-block:: python
-
-
-    from evdspy import get_series , get_series_exp , menu 
-
-    index = ["TP.MEVDUAT.I006", "TP.MEVDUAT.I012"]
+    # Monthly YoY CPI + monthly average USD/TRY with DatetimeIndex
     df = get_series(
-        index, start_date="01-01-2010", end_date="01-01-2020", frequency="monthly"
+        ("TP.TUKFIY2025.GENEL", "TP.DK.USD.A.YTL"),
+        start_date=date(2020, 1, 1),
+        frequency="month",
+        formulas=("yoy", "level"),
+        aggregation=("last", "mean"),
+        basic=False,
+        cache=True,
     )
-    print(df.head())
-
-Using multiple indexes and cache:
-
-.. code-block:: python
-
-    indexes = ("TP.ENFBEK.PKA12ENF", "TP.ENFBEK.IYA12ENF")
-    df = get_series(indexes, start_date="01-01-2020", frequency="monthly", cache=True)
-    print(df.head())
-
-Applying formulas and aggregation:
-
-.. code-block:: python
-
-    template = """
-    #Some comment 
-    TP.KREDI.L002 #some explanation can be here 
-    TP.BFTUKKRE.L004  #here too 
-    TP.BFTUKKRE.L056
-    TP.BFTUKKRE.L193 
-    TP.BFTUKKRE.L234 
-    """
-
-    df = get_series(template, start_date="01-01-2020", formulas="level", aggregation="sum")
-    print(df.head())
-
-
