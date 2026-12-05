@@ -14,9 +14,15 @@
     pip install evdspy -U
 
 
-### Updated on this version
-- ***frequency*** now accepts aliases such as `yearly`, `quarter`, `month`, `week`, `semi-annual` and codes 1-8; unknown values raise a `ValueError` instead of silently returning daily data (2.1.5).
-- ***AI agent skill*** added: `evdspy` now ships a [`SKILL.md`](evdspy/skills/evdspy/SKILL.md) that teaches AI coding assistants (Claude Code, Cursor, Codex, Copilot, …) how to use this package correctly. See [Using evdspy with AI assistants](#using-evdspy-with-ai-assistants-skill).
+### Updated on this version (2.2.0)
+- **Built-in pagination** (`paginate=True` by default): `get_series` / `get_series_exp` automatically page backwards past EVDS's 1,000-row response limit so long daily/weekly ranges never silently lose history.
+- **Consistent dates & flexible date inputs**: `Tarih` is always used as the date column (never `index`), `parse_dates=True` (default) normalizes all frequencies and aggregations into clean period-start `Timestamp`s, and `start_date`/`end_date` accept ISO `"YYYY-MM-DD"`, `datetime.date`/`datetime.datetime`, and `"DD-MM-YYYY"`.
+- **Lazy `EVDS_API_KEY` resolution**: `EVDS_API_KEY` is read at request time rather than import time, so calling `load_dotenv()` or setting `os.environ["EVDS_API_KEY"]` after `import evdspy` works immediately.
+- **Typed exceptions**: raises `EvdsAuthError`, `EvdsEmptyDataError`, and `EvdsRequestError` (all inheriting from `EvdsError`) instead of returning `False`/`None`.
+- **Metadata-only helper**: `get_metadata(codes)` fetches series/datagroup metadata (`START.DATE`, `END.DATE`, `UNIT`, `FREQUENCY.STR`, etc.) without downloading observations.
+- **Pandas 3 / 4 compatibility & clean exports**: removed all `inplace=True` deprecation warnings, exposed `evdspy.__version__`, and defined a clean `__all__`.
+- ***frequency*** accepts aliases such as `yearly`, `quarter`, `month`, `week`, `semi-annual` and codes 1-8; unknown values raise a `ValueError` instead of silently returning daily data (2.1.5).
+- ***AI agent skill*** added: `evdspy` ships a [`SKILL.md`](evdspy/skills/evdspy/SKILL.md) that teaches AI coding assistants (Claude Code, Cursor, Codex, Copilot, …) how to use this package correctly. See [Using evdspy with AI assistants](#using-evdspy-with-ai-assistants-skill).
 - ***get_series_exp*** function was added 
 
     see [Documentation](https://evdspy-repo.readthedocs.io/en/latest/home.html)  for its usage and result data types 
@@ -231,8 +237,8 @@ from typing import Union
 import pandas as pd
 def get_series(
         index: Union[str, tuple[str]],
-        start_date: str = '01-01-2000',
-        end_date: str = '01-01-2100',
+        start_date: Union[str, date, datetime] = '01-01-2000',  # 'DD-MM-YYYY', ISO 'YYYY-MM-DD', or date/datetime
+        end_date: Union[str, date, datetime] = '01-01-2100',
         frequency: str = None,  # | daily | business | weekly | semimonthly | monthly | quarterly | semiannually | annually  (or code 1-8)
         formulas: str = None,  # | level | percentage_change | difference |
         #   | year_to_year_percent_change | year_to_year_differences |
@@ -240,7 +246,12 @@ def get_series(
         cache: bool = False,
         proxy: str = None,
         proxies: dict = None,
-        debug: bool = False
+        no_proxy: bool = False,
+        debug: bool = False,
+        api_key: str = None,
+        basic: bool = True,
+        paginate: bool = True,
+        parse_dates: bool = True,
 ) -> pd.DataFrame:
     ...
 """proxy

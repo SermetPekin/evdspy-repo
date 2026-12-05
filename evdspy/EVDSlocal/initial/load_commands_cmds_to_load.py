@@ -328,10 +328,9 @@ def setup_series_steps():
 def console():
     return -1
 def get_develop_vers_main():
-    # print_with_updating_style(str(Path.cwd()))
-    parent = Path(__file__).parent
-    v = Read(Path(parent / ".." / ".." / "__version__.py"))  # EVDSlocal/ version.py
-    return v
+    from evdspy.__version__ import __version__
+
+    return __version__
 def version():
     from evdspy.EVDSlocal.console.menu_logo_header import version_logo
     logo_version, reminder = version_logo()

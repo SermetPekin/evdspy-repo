@@ -17,24 +17,24 @@ pandas DataFrames. It is **not** an official CBRT package.
 
 Pick one. Never hard-code a real key into files you commit.
 
-1. **`.env` file in the working directory** (recommended; loaded automatically on `import evdspy`):
+1. **`.env` file in the working directory** (recommended; loaded automatically, and `EVDS_API_KEY` is resolved lazily at call time in evdspy ≥ 2.2.0 so `load_dotenv()` can be called before or after importing `evdspy`):
    ```bash
    EVDS_API_KEY=YourApiKeyHere
    ```
-2. **Environment variable** `EVDS_API_KEY` exported in the shell.
-3. **`api_key=` argument** on `get_series(...)` — the first valid key passed this way is also saved
-   locally and reused by later calls.
+2. **Environment variable** `EVDS_API_KEY` exported in the shell or set via `os.environ`.
+3. **`api_key=` argument** on `get_series(...)`, `get_series_exp(...)`, or `get_metadata(...)`.
 4. **Save once**: `from evdspy import save; save("YourApiKeyHere")` or `evdspy save` in a terminal.
 
-If requests return `None`/`False` or an auth error, check the key first.
+In evdspy ≥ 2.2.0, failures raise typed exceptions (`EvdsAuthError`, `EvdsEmptyDataError`, `EvdsRequestError` — all subclasses of `EvdsError`) instead of returning `None`/`False`.
 
 ## 2. Core API
 
 ```python
-from evdspy import get_series, get_series_exp
+from evdspy import get_series, get_series_exp, get_metadata
 
-df = df = get_series("TP.TUKFIY2025.GENEL")         # CPI, all dates since 01-01-2000
-df = get_series("TP.DK.USD.A.YTL", start_date="01-01-2024", end_date="31-12-2024")
+df = get_series("TP.TUKFIY2025.GENEL")         # CPI, all dates since 01-01-2000
+df = get_series("TP.DK.USD.A.YTL", start_date="2024-01-01", end_date="2024-12-31")
+meta = get_metadata("TP.TUKFIY2025.GENEL")     # metadata only, no observations downloaded
 ```
 
 ### `get_series(...) -> pd.DataFrame`
@@ -42,8 +42,8 @@ df = get_series("TP.DK.USD.A.YTL", start_date="01-01-2024", end_date="31-12-2024
 | Parameter | Default | Notes |
 |---|---|---|
 | `index` | — | One series code, a tuple/list of codes, a multi-line template string, or a datagroup (`bie_...`) |
-| `start_date` | `"01-01-2000"` | **`DD-MM-YYYY`** (day first!). Overridable via env var `START_DATE` |
-| `end_date` | `"01-01-2100"` | **`DD-MM-YYYY`**. Overridable via env var `END_DATE` |
+| `start_date` | `"01-01-2000"` | Accepts `"DD-MM-YYYY"`, ISO `"YYYY-MM-DD"`, or `datetime.date`/`datetime.datetime` (evdspy ≥ 2.2.0). Overridable via env var `START_DATE` |
+| `end_date` | `"01-01-2100"` | Same flexible formats as `start_date`. Overridable via env var `END_DATE` |
 | `frequency` | `None` (series' native) | `daily`, `business`, `weekly`, `semimonthly`, `monthly`, `quarterly`, `semiannually`, `annually`, or code 1–8. Aliases accepted — see section 4 |
 | `formulas` | `None` (level) | `level`, `percentage_change`, `difference`, `year_to_year_percent_change`, `year_to_year_differences`, `percentage_change_compared`, `difference_compared`, `moving_average`, `moving_sum` |
 | `aggregation` | `None` | How to aggregate when converting to a lower frequency: `avg`, `min`, `max`, `first`, `last`, `sum` |
@@ -51,28 +51,27 @@ df = get_series("TP.DK.USD.A.YTL", start_date="01-01-2024", end_date="31-12-2024
 | `proxy` / `proxies` | `None` | `"http://host:port"` or `{"http": ..., "https": ...}`. `http_proxy`/`https_proxy` in `.env` also work |
 | `no_proxy` | `False` | `True` bypasses any configured proxy |
 | `api_key` | `None` | See section 1 |
-| `debug` | `False` | `True` does a **dry run**: builds the request and returns the request config, no network call |
+| `basic` | `True` | `True` returns `Tarih` as a column; `False` keeps `Tarih` as a `DatetimeIndex` |
+| `paginate` | `True` | Automatically pages backwards past EVDS's 1,000-row limit so long daily/weekly ranges do not silently truncate (evdspy ≥ 2.2.0) |
+| `parse_dates` | `True` | Normalizes `Tarih` to period-start `pd.Timestamp`s across all frequencies and aggregations (evdspy ≥ 2.2.0). Set `False` for raw EVDS date strings |
+| `debug` | `False` | `True` does a **dry run**: builds the request and returns `RequestConfig`, no network call |
 
-Returned DataFrame — **the shape changes with the parameters**, so don't hard-code column names:
+Returned DataFrame (evdspy ≥ 2.2.0):
 
+- the date column is **always** named **`Tarih`** (never `index`), with clean period-start `datetime64` timestamps across all frequencies and aggregations (`basic=False` returns a `DatetimeIndex` named `Tarih`);
 - one float column per series, named by its code with dots (e.g. `TP.TUKFIY2025.GENEL`);
 - with `formulas`, the column gets the formula number as a suffix: `TP.TUKFIY2025.GENEL-3`
   (`year_to_year_percent_change` → `-3`, `percentage_change` → `-1`, … full list in section 4);
-- the date column is named **`Tarih`**, except with `frequency="monthly"`/`"quarterly"`,
-  where it is named **`index`**;
-- date values depend on the frequency:
-
-  | Frequency | Date column | Example value |
-  |---|---|---|
-  | daily, business, weekly, semimonthly | `Tarih` | `Timestamp('2023-01-06')` |
-  | `frequency="monthly"` / `"quarterly"` | `index` | `'01-04-2023'` (DD-MM-YYYY string) |
-  | monthly series, no `frequency` given | `Tarih` | `'2025-12'` |
-  | semiannually | `Tarih` | `'2023-S1'` |
-  | annually | `Tarih` | `2023` (int) |
-
 - weekly data has an extra `YEARWEEK` column.
 
-To get a clean, datetime-indexed frame every time, use the `tidy` helper in section 6.
+### `get_metadata(codes, ...) -> pd.DataFrame`
+
+Lightweight metadata-only query (evdspy ≥ 2.2.0) — reads `START.DATE`, `END.DATE`, `UNIT`, `FREQUENCY.STR`, `SERIE.NAME.ENG`, etc. without downloading any observations:
+
+```python
+from evdspy import get_metadata
+meta = get_metadata(("TP.TUKFIY2025.GENEL", "TP.DK.USD.A.YTL"))
+```
 
 ### `get_series_exp(...) -> Result`
 
@@ -157,8 +156,7 @@ datagroup codes (`bie_...`) are kept as written.
 - When down-sampling (e.g. daily FX → monthly) set `aggregation`: `avg` for rates/prices,
   `last` for end-of-period stocks, `sum` for flows.
 - Annual (YoY) inflation from the CPI index: `formulas="year_to_year_percent_change"` with `frequency="monthly"`.
-- Weekly series: `get_series` automatically issues a second request if the API truncates the
-  beginning of a long weekly range and concatenates the result.
+- Long daily/weekly series: `get_series` automatically paginates backwards past EVDS's 1,000-row cap (`paginate=True` by default, evdspy ≥ 2.2.0).
 
 ## 5. Finding series codes
 

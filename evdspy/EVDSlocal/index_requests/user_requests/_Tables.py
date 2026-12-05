@@ -32,7 +32,7 @@ class Tables:
     def combine(self, data_tuple: pos_DF) -> DF:
         def fnc(df):
             if 'Tarih' in df.columns:
-                df.set_index('Tarih', inplace=True)
+                df = df.set_index('Tarih')
             return df
 
         dfs = [fnc(x) for x in data_tuple]

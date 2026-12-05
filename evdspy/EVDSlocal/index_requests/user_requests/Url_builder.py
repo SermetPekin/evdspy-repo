@@ -57,7 +57,12 @@ class HelpUrlBuilder:
 
     def __init__(self, config: RequestConfig, url_type=None) -> None:
         self.config = config
-        self.index = self.clean(self.config.initial_index)
+        raw_index = (
+            self.config.index[0]
+            if isinstance(self.config.index, (tuple, list)) and self.config.index
+            else self.config.initial_index
+        )
+        self.index = self.clean(raw_index)
         # self.series_part = self.config.create_series_part()
         if not url_type:
             self.get_url_type()

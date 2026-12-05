@@ -1,8 +1,10 @@
+from datetime import date, datetime
 from enum import Enum
-from typing import Optional, Union
 import os
+import re
+from typing import Any, Optional, Union
 
-import traceback
+import pandas as pd
 
 from evdspy.EVDSlocal.config.dotenv import load_env
 #
@@ -30,6 +32,119 @@ def check_env(key_name: str, default_=None):
     if value:
         return value
     return default_
+
+
+DateLike = Union[str, date, datetime, pd.Timestamp]
+
+_ISO_DATE_RE = re.compile(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s].*)?$")
+_DMY_DATE_RE = re.compile(r"^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$")
+_YEAR_RE = re.compile(r"^(\d{4})$")
+_YM_RE = re.compile(r"^(\d{4})-(\d{1,2})$")
+_QUARTER_RE = re.compile(r"^(\d{4})-?[Qq]([1-4])$")
+_SEMIANNUAL_RE = re.compile(r"^(\d{4})-?[SsHh]([1-2])$")
+
+
+def normalize_date(value: DateLike) -> str:
+    """Normalize a date input to EVDS's ``DD-MM-YYYY`` string format.
+
+    Accepts:
+      - ``datetime.date``, ``datetime.datetime``, ``pandas.Timestamp``
+      - ISO ``'YYYY-MM-DD'`` (and ISO datetime strings)
+      - ``'DD-MM-YYYY'`` (EVDS native format)
+
+    Raises ``ValueError`` for invalid or unrecognized date inputs.
+    """
+    if isinstance(value, bool) or value is None:
+        raise ValueError(
+            f"Invalid date {value!r}. Expected 'DD-MM-YYYY', 'YYYY-MM-DD', or datetime.date."
+        )
+    if isinstance(value, pd.Timestamp):
+        if pd.isna(value):
+            raise ValueError("Invalid date: NaT.")
+        return value.strftime("%d-%m-%Y")
+    if isinstance(value, (datetime, date)):
+        return value.strftime("%d-%m-%Y")
+    if isinstance(value, str):
+        text = value.strip()
+        m = _ISO_DATE_RE.match(text)
+        if m:
+            y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            return date(y, mo, d).strftime("%d-%m-%Y")
+        m = _DMY_DATE_RE.match(text)
+        if m:
+            d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            return date(y, mo, d).strftime("%d-%m-%Y")
+    raise ValueError(
+        f"Invalid date {value!r}. Expected 'DD-MM-YYYY', ISO 'YYYY-MM-DD', or datetime.date."
+    )
+
+
+def parse_evds_date(value: Any) -> pd.Timestamp:
+    """Parse any EVDS period label into a period-start ``pd.Timestamp``.
+
+    Handles daily/weekly/semimonthly (``'31-12-2024'``), ISO (``'2024-12-31'``),
+    monthly (``'2024-01'``), quarterly (``'2024-Q1'``), semiannual (``'2024-S1'``),
+    and annual (``2024`` / ``'2024'``) representations.
+    """
+    if value is None or isinstance(value, bool):
+        return pd.NaT
+    if isinstance(value, pd.Timestamp):
+        return value
+    if isinstance(value, (datetime, date)):
+        return pd.Timestamp(value)
+    if isinstance(value, (int, float)):
+        if pd.isna(value):
+            return pd.NaT
+        iv = int(value)
+        if iv == value and 1000 <= iv <= 9999:
+            return pd.Timestamp(year=iv, month=1, day=1)
+        return pd.NaT
+
+    text = str(value).strip()
+    if not text:
+        return pd.NaT
+
+    try:
+        m = _DMY_DATE_RE.match(text)
+        if m:
+            d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            return pd.Timestamp(year=y, month=mo, day=d)
+
+        m = _ISO_DATE_RE.match(text)
+        if m:
+            y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            return pd.Timestamp(year=y, month=mo, day=d)
+
+        m = _YM_RE.match(text)
+        if m:
+            y, mo = int(m.group(1)), int(m.group(2))
+            return pd.Timestamp(year=y, month=mo, day=1)
+
+        m = _QUARTER_RE.match(text)
+        if m:
+            y, q = int(m.group(1)), int(m.group(2))
+            return pd.Timestamp(year=y, month=3 * (q - 1) + 1, day=1)
+
+        m = _SEMIANNUAL_RE.match(text)
+        if m:
+            y, h = int(m.group(1)), int(m.group(2))
+            return pd.Timestamp(year=y, month=1 if h == 1 else 7, day=1)
+
+        m = _YEAR_RE.match(text)
+        if m:
+            y = int(m.group(1))
+            return pd.Timestamp(year=y, month=1, day=1)
+
+        return pd.to_datetime(text, errors="coerce")
+    except (ValueError, TypeError):
+        return pd.NaT
+
+
+def parse_evds_dates(values: Any, name: Optional[str] = "Tarih") -> pd.DatetimeIndex:
+    """Parse a sequence/Index/Series of EVDS period labels into a DatetimeIndex."""
+    if isinstance(values, pd.DatetimeIndex):
+        return values.rename(name)
+    return pd.DatetimeIndex([parse_evds_date(v) for v in values], name=name)
 
 
 def default_start_date_fnc():

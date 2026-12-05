@@ -34,7 +34,7 @@ class DFOperations():
         df.columns = self.get_columns_from_first_row()
         UnixTime = 'UNIXTIME'
         if UnixTime in df.columns:
-            df.drop(UnixTime, axis=1, inplace=True)
+            df = df.drop(columns=[UnixTime])
         if config.current_mode_is_test:
             ...
             # self.save_excel("testpytest2.xlsx")

@@ -1,12 +1,8 @@
 # ................................................................. UserRequestUtils
 # ...........................................................................................
-from evdspy import setup
-
-
-
 from evdspy.EVDSlocal.requests_.real_requests import *
 # ...........................................................................................
-from typing import Callable , Any 
+from typing import Callable, Any
 
 
 
@@ -36,6 +32,8 @@ def test_clean_chars(capsys):
 
 
 def test_cache_or_raw_fnc(capsys):
+    from evdspy import setup
+
     with capsys.disabled():
         setup()
         fnc = lambda x: x ** 2

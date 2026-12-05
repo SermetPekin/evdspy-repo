@@ -1,11 +1,13 @@
 # ................................................................... RequestConfig
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Union, Optional
 
 # from evdspy import default_start_date_fnc, default_end_date_fnc
 from evdspy.EVDSlocal.components.excel_class import replace_all
 from evdspy.EVDSlocal.index_requests.get_series_indexes_utils import (
+    DateLike,
     freq_enum,
+    normalize_date,
     normalize_frequency,
     correct_types,
     AggregationType,
@@ -27,8 +29,8 @@ from evdspy.EVDSlocal.index_requests.user_requests.User_request_utils import (
 @dataclass
 class RequestConfig(Serialize):
     index: Union[str, tuple[str, ...], list[str, ...]]
-    start_date: str = default_start_date_fnc()
-    end_date: str = default_end_date_fnc()
+    start_date: Optional[DateLike] = field(default_factory=default_start_date_fnc)
+    end_date: Optional[DateLike] = field(default_factory=default_end_date_fnc)
     frequency: T_str_int_None = None
     formulas: T_tuple_str_int_None = None
     aggregation: T_str_tuple_None = None
@@ -64,6 +66,12 @@ class RequestConfig(Serialize):
 
     def __post_init__(self):
         self.initial_index = self.index
+        if self.start_date is None:
+            self.start_date = default_start_date_fnc()
+        if self.end_date is None:
+            self.end_date = default_end_date_fnc()
+        self.start_date = normalize_date(self.start_date)
+        self.end_date = normalize_date(self.end_date)
         # canonical name ("monthly", ...) so URL building, date parsing and caching agree;
         # raises ValueError for unknown values instead of silently returning daily data
         self.frequency = normalize_frequency(self.frequency)

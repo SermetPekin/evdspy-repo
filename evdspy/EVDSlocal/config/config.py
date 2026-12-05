@@ -8,11 +8,9 @@ from ..common.colors import *
 from dataclasses import dataclass 
 from abc import ABC 
 def get_develop_vers_main():
-    parent = Path(__file__).parent
-    v = Read(Path(parent / ".." / ".." / "__version__.py"))
-    if isinstance(v, str):
-        v = v.replace("#", "")
-    return v
+    from evdspy.__version__ import __version__
+
+    return __version__
 def version_raw():
     v = get_develop_vers_main()
     return v

@@ -45,8 +45,11 @@ class ApiKeyValue:
 
 def dot_get_env_evds():
     api_key_env = os.getenv("EVDS_API_KEY")
-    api_key_env = api_key_env if len(str(api_key_env)) > 5 else False
-    return ApiKeyValue("dotenv", api_key_env)
+    if isinstance(api_key_env, str):
+        api_key_env = api_key_env.strip()
+        if len(api_key_env) > 5:
+            return ApiKeyValue("dotenv", api_key_env)
+    return ApiKeyValue("dotenv", False)
 
 
 # assert dot_get_env_evds().value
@@ -169,16 +172,33 @@ class ApikeyClass(object):
         print("set api not implemented")
         raise "set api not implemented"
 
-    def get_api_keys(cls):
-
+    def get_stored_api_key(cls):
+        """Return a stored (runtime/file/options) API key without env or test fallbacks."""
         keys = [
-            # dot_get_env_evds(),
-            cls.instance.APIKEYDict.dotenv_api_key,
             cls.instance.APIKEYDict.runtime_apikey,
             cls.instance.APIKEYDict.from_file_apikey,
             cls.instance.APIKEYDict.from_file_options_api_key,
         ]
-        return [x for x in keys if x.value is not False]
+        for key_obj in keys:
+            if isinstance(key_obj, ApiKeyValue):
+                if isinstance(key_obj.value, str) and key_obj.value.strip():
+                    return key_obj.value.strip()
+            elif isinstance(key_obj, str) and key_obj.strip():
+                return key_obj.strip()
+        return False
+
+    def get_api_keys(cls):
+        # Always read EVDS_API_KEY lazily at call time so load_dotenv() or
+        # os.environ assignments made after importing evdspy take effect.
+        dotenv_key = dot_get_env_evds()
+        cls.instance.APIKEYDict.dotenv_api_key = dotenv_key
+        keys = [
+            dotenv_key,
+            cls.instance.APIKEYDict.runtime_apikey,
+            cls.instance.APIKEYDict.from_file_apikey,
+            cls.instance.APIKEYDict.from_file_options_api_key,
+        ]
+        return [x for x in keys if isinstance(x, ApiKeyValue) and x.value is not False]
 
     def get_api_keys_dict(cls):
         return cls.instance.APIKEYDict

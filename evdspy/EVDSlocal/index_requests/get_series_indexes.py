@@ -1,62 +1,72 @@
-from typing import Union, Any, Optional, Tuple, Dict, Literal
 from datetime import datetime
+from typing import Any, Literal, Optional, Sequence, Union
 
 import pandas as pd
-
-from evdspy.EVDSlocal.index_requests.user_requests.Request_config import RequestConfig
-
-
-def initial_api_process_when_given(api_key: Optional[str] = None) -> None:
-    from evdspy.EVDSlocal.config.apikey_class import ApikeyClass
-
-    if api_key is None:
-        return
-    if ApikeyClass().get_valid_api_key(check=False) is False:
-        from evdspy.EVDSlocal.initial.load_commands_cmds_to_load import save_apikey
-
-        save_apikey(api_key)
-
 
 from evdspy.EVDSlocal.index_requests.get_series_indexes_utils import (
-    default_start_date_fnc,
+    DateLike,
     default_end_date_fnc,
+    default_start_date_fnc,
+    normalize_date,
+    parse_evds_dates,
 )
+from evdspy.EVDSlocal.index_requests.user_requests.Request_config import RequestConfig
+from evdspy.EVDSlocal.messages.error_classes import EvdsEmptyDataError
 
-import pandas as pd
-from datetime import datetime
+# EVDS silently truncates long daily/weekly ranges to the latest 1,000 rows.
+EVDS_PAGE_LIMIT = 1000
+MAX_PAGINATION_PAGES = 100
 
-def we_should_split(df: pd.DataFrame, start_date: str = "01-01-2000") -> bool:
-    """
-    Optimized check for missing weekly data. 
-    Avoids full-column conversion for maximum speed.
-    """
-    if not isinstance(df, pd.DataFrame) or len(df) < 2:
-        return False
 
-    try:
-        val0 = df["Tarih"].iloc[0]
-        val1 = df["Tarih"].iloc[1]
+def _extract_date_index(df: pd.DataFrame) -> Optional[pd.DatetimeIndex]:
+    if not isinstance(df, pd.DataFrame) or df.empty:
+        return None
+    if "Tarih" in df.columns:
+        return parse_evds_dates(df["Tarih"], name="Tarih")
+    if df.index.name == "Tarih" or isinstance(df.index, pd.DatetimeIndex):
+        return parse_evds_dates(df.index, name="Tarih")
+    return None
 
-        d0 = pd.to_datetime(val0)
-        d1 = pd.to_datetime(val1)
 
-        if (d1 - d0).days != 7:
-            return False
+def _earliest_timestamp(df: pd.DataFrame) -> Optional[pd.Timestamp]:
+    dates = _extract_date_index(df)
+    if dates is None or len(dates) == 0:
+        return None
+    valid = dates.dropna()
+    if len(valid) == 0:
+        return None
+    return valid.min()
 
-        start_ts = pd.to_datetime(start_date, dayfirst=True)
-        return (d0 - start_ts).days >= 6
 
-    except Exception:
-        return False
+def _combine_pages(pages: Sequence[pd.DataFrame], basic: bool) -> pd.DataFrame:
+    ordered = list(reversed(pages))
+    if basic:
+        combined = pd.concat(ordered, ignore_index=True)
+        if "Tarih" in combined.columns:
+            sort_keys = parse_evds_dates(combined["Tarih"], name="_evds_sort_key")
+            combined = combined.assign(_evds_sort_key=sort_keys)
+            combined = combined.sort_values("_evds_sort_key", kind="mergesort")
+            combined = combined.drop_duplicates(subset=["_evds_sort_key"], keep="last")
+            combined = combined.drop(columns=["_evds_sort_key"]).reset_index(drop=True)
+        return combined
 
+    combined = pd.concat(ordered, ignore_index=False)
+    sort_keys = parse_evds_dates(combined.index, name="_evds_sort_key")
+    if not sort_keys.isna().all():
+        order = sort_keys.argsort(kind="mergesort")
+        combined = combined.iloc[order]
+        dedup_keys = sort_keys[order]
+        combined = combined.loc[~dedup_keys.duplicated(keep="last")]
+    return combined
 
 
 def get_series(
-    index: Union[str, tuple[Any, ...]],
-    start_date: str = default_start_date_fnc(),
-    end_date: str = default_end_date_fnc(),
+    index: Union[str, tuple[Any, ...], list[Any]],
+    start_date: Optional[DateLike] = None,
+    end_date: Optional[DateLike] = None,
     frequency: Union[
         Literal[
+            "daily",
             "monthly",
             "quarterly",
             "weekly",
@@ -65,11 +75,24 @@ def get_series(
             "semiannually",
             "business",
             None,
-        ]
+        ],
+        int,
+        str,
     ] = None,
-    formulas: Union[Literal["level", "percentage_change", "difference"], None] = None,
+    formulas: Union[
+        Literal["level", "percentage_change", "difference"],
+        str,
+        int,
+        tuple[Any, ...],
+        list[Any],
+        None,
+    ] = None,
     aggregation: Union[
-        Literal["avg", "min", "max", "first", "last", "sum", None], None
+        Literal["avg", "min", "max", "first", "last", "sum", None],
+        str,
+        tuple[Any, ...],
+        list[Any],
+        None,
     ] = None,
     cache: bool = False,
     proxy: Optional[str] = None,
@@ -78,12 +101,67 @@ def get_series(
     debug: bool = False,
     api_key: Optional[str] = None,
     basic: bool = True,
-):
+    paginate: bool = True,
+    parse_dates: bool = True,
+) -> Union[pd.DataFrame, RequestConfig]:
+    """Retrieve economic data series from the CBRT EVDS API as a pandas DataFrame.
 
-    df = get_series_internal(
+    Parameters
+    ----------
+    index : str or sequence of str
+        Series code(s), multi-line template string, or datagroup code (``bie_...``).
+    start_date : str, datetime.date, datetime.datetime, or pd.Timestamp, optional
+        Start date in ``'DD-MM-YYYY'`` or ISO ``'YYYY-MM-DD'`` format, or a date object.
+        Defaults to ``default_start_date_fnc()``.
+    end_date : str, datetime.date, datetime.datetime, or pd.Timestamp, optional
+        End date in ``'DD-MM-YYYY'`` or ISO ``'YYYY-MM-DD'`` format, or a date object.
+        Defaults to ``default_end_date_fnc()``.
+    frequency : str or int, optional
+        Frequency name, alias (e.g. ``'yearly'``, ``'quarter'``, ``'month'``), or EVDS code 1-8.
+    formulas : str, int, or tuple, optional
+        Formula(s) applied per series.
+    aggregation : str or tuple, optional
+        Aggregation method(s) applied per series: ``avg``, ``min``, ``max``, ``first``, ``last``, ``sum``.
+    cache : bool, default False
+        If True, cache HTTP responses on disk.
+    proxy / proxies / no_proxy : optional
+        Proxy configuration.
+    debug : bool, default False
+        If True, perform a dry run and return ``RequestConfig`` without making an HTTP request.
+    api_key : str, optional
+        EVDS API key. Resolved lazily at request time from ``api_key``, ``EVDS_API_KEY``
+        environment variable, or saved key.
+    basic : bool, default True
+        If True, return ``'Tarih'`` as a regular column; if False, keep ``'Tarih'`` as the index.
+    paginate : bool, default True
+        If True, automatically page backwards past EVDS's 1,000-row response limit so long
+        daily/weekly ranges do not silently lose history.
+    parse_dates : bool, default True
+        If True, parse ``'Tarih'`` into clean period-start ``pd.Timestamp`` values across all
+        frequencies and aggregations. If False, keep the raw EVDS date labels in ``'Tarih'``.
+
+    Raises
+    ------
+    ValueError
+        If ``frequency`` or ``start_date``/``end_date`` is invalid.
+    EvdsAuthError
+        If the API key is missing or rejected (HTTP 401/403).
+    EvdsEmptyDataError
+        If EVDS returns no observations for the requested series/date range.
+    EvdsRequestError
+        If the HTTP/network request fails or returns malformed JSON.
+    """
+    resolved_start = normalize_date(
+        default_start_date_fnc() if start_date is None else start_date
+    )
+    resolved_end = normalize_date(
+        default_end_date_fnc() if end_date is None else end_date
+    )
+
+    first_page = get_series_internal(
         index=index,
-        start_date=start_date,
-        end_date=end_date,
+        start_date=resolved_start,
+        end_date=resolved_end,
         frequency=frequency,
         formulas=formulas,
         aggregation=aggregation,
@@ -94,39 +172,78 @@ def get_series(
         debug=debug,
         api_key=api_key,
         basic=basic,
+        parse_dates=parse_dates,
     )
 
-    if we_should_split(df):
-        # for now just weekly data case
-        f_date = df["Tarih"].iloc[0]
-        f_date = pd.to_datetime(f_date) - pd.Timedelta(days=7)
-        end_date = f_date.strftime("%d-%m-%Y")
-        df2 = get_series_internal(
-            index=index,
-            start_date=start_date,
-            end_date=end_date,
-            frequency=frequency,
-            formulas=formulas,
-            aggregation=aggregation,
-            cache=cache,
-            proxy=proxy,
-            proxies=proxies,
-            no_proxy=no_proxy,
-            debug=debug,
-            api_key=api_key,
-            basic=basic,
-        )
-        if df2 is not None and not isinstance(df, bool) and not df2.empty:
-            df = pd.concat([df2, df], ignore_index=True)
-    return df
+    if debug or not paginate or not isinstance(first_page, pd.DataFrame):
+        return first_page
+
+    start_ts = pd.Timestamp(datetime.strptime(resolved_start, "%d-%m-%Y"))
+    pages = [first_page]
+    current_page = first_page
+    prev_earliest: Optional[pd.Timestamp] = None
+
+    for _ in range(MAX_PAGINATION_PAGES - 1):
+        if len(current_page) < EVDS_PAGE_LIMIT:
+            break
+
+        earliest_ts = _earliest_timestamp(current_page)
+        if earliest_ts is None or pd.isna(earliest_ts):
+            break
+        if earliest_ts <= start_ts:
+            break
+        if prev_earliest is not None and earliest_ts >= prev_earliest:
+            break
+        prev_earliest = earliest_ts
+
+        window_end_ts = earliest_ts - pd.Timedelta(days=1)
+        if window_end_ts < start_ts:
+            break
+        window_end_str = window_end_ts.strftime("%d-%m-%Y")
+
+        try:
+            next_page = get_series_internal(
+                index=index,
+                start_date=resolved_start,
+                end_date=window_end_str,
+                frequency=frequency,
+                formulas=formulas,
+                aggregation=aggregation,
+                cache=cache,
+                proxy=proxy,
+                proxies=proxies,
+                no_proxy=no_proxy,
+                debug=False,
+                api_key=api_key,
+                basic=basic,
+                parse_dates=parse_dates,
+            )
+        except EvdsEmptyDataError:
+            break
+
+        if not isinstance(next_page, pd.DataFrame) or next_page.empty:
+            break
+
+        next_earliest = _earliest_timestamp(next_page)
+        if next_earliest is not None and next_earliest >= earliest_ts:
+            break
+
+        pages.append(next_page)
+        current_page = next_page
+
+    if len(pages) == 1:
+        return pages[0]
+
+    return _combine_pages(pages, basic=basic)
 
 
 def get_series_internal(
-    index: Union[str, tuple[Any, ...]],
-    start_date: str = default_start_date_fnc(),
-    end_date: str = default_end_date_fnc(),
+    index: Union[str, tuple[Any, ...], list[Any]],
+    start_date: Optional[DateLike] = None,
+    end_date: Optional[DateLike] = None,
     frequency: Union[
         Literal[
+            "daily",
             "monthly",
             "quarterly",
             "weekly",
@@ -135,11 +252,24 @@ def get_series_internal(
             "semiannually",
             "business",
             None,
-        ]
+        ],
+        int,
+        str,
     ] = None,
-    formulas: Union[Literal["level", "percentage_change", "difference"], None] = None,
+    formulas: Union[
+        Literal["level", "percentage_change", "difference"],
+        str,
+        int,
+        tuple[Any, ...],
+        list[Any],
+        None,
+    ] = None,
     aggregation: Union[
-        Literal["avg", "min", "max", "first", "last", "sum", None], None
+        Literal["avg", "min", "max", "first", "last", "sum", None],
+        str,
+        tuple[Any, ...],
+        list[Any],
+        None,
     ] = None,
     cache: bool = False,
     proxy: Optional[str] = None,
@@ -148,50 +278,9 @@ def get_series_internal(
     debug: bool = False,
     api_key: Optional[str] = None,
     basic: bool = True,
+    parse_dates: bool = True,
 ) -> Union[pd.DataFrame, RequestConfig]:
-    """
-    Retrieves economic data series from the specified API and returns it as a pandas DataFrame.
-    Parameters
-    ----------
-    index : str or tuple of str
-        The identifier(s) for the data series to fetch. Can be a single string for one series or a tuple of strings for multiple series.
-    start_date : str, optional
-        The start date for the data retrieval in 'DD-MM-YYYY' format, by default calls default_start_date_fnc().
-    end_date : str, optional
-        The end date for the data retrieval in 'DD-MM-YYYY' format, by default calls default_end_date_fnc().
-    frequency : str, optional
-        The frequency at which data should be retrieved.
-        daily | business | weekly | semimonthly | monthly | quarterly | semiannually | annually
-        or an EVDS code 1-8. Aliases such as 'yearly', 'quarter', 'month', 'week', 'semi-annual'
-        are accepted; unknown values raise ValueError.
-    formulas : str or tuple of str, optional
-        The computation methods to apply to the data series
-        level | percentage_change | difference | year_to_year_percent_change | year_to_year_differences
-    aggregation : str or tuple of str, optional
-        The aggregation methods to apply to the data, similar to formulas.
-        avg |min | max | first | last | sum
-    cache : bool, optional
-        If True, uses cached data when available to speed up the data retrieval process, by default False.
-    proxy : str, optional
-        The URL of the proxy server to use for the requests, by default None.
-    proxies : dict, optional
-        A dictionary of proxies to use for the request, by default None.
-    debug : bool, optional
-        If True, runs the function in debug mode, providing additional debug information without making a real API request, by default False.
-    api_key : str, optional
-        The API key required for accessing the data, by default None.
-        When it was given for the first time it will be saved to a file for the subsequent requests.
-        alternatively it may be saved by save("APIKEY") function or $ evdspy save [from console]
-    Returns
-    -------
-    pd.DataFrame
-        A pandas DataFrame containing the retrieved data series.
-    Raises
-    ------
-    ValueError
-        If an invalid API key is provided or required parameters are missing.
-    """
-
+    """Execute a single EVDS series request without pagination."""
     from evdspy.EVDSlocal.index_requests.user_requests import (
         RequestConfig,
         ProxyManager,
@@ -200,8 +289,6 @@ def get_series_internal(
     )
     from evdspy.EVDSlocal.index_requests.user_requests.Api_requester import ApiRequester
 
-    # ............initial_api_process_when_given...............
-    initial_api_process_when_given(api_key)
     # ............RequestConfig................................
     config = RequestConfig(
         index=index,
@@ -217,40 +304,29 @@ def get_series_internal(
     # ............UrlBuilder..................................
     url_builder = UrlBuilder(config, url_type=None)
     # ............ApiRequester................................
-    api_requester = ApiRequester(url_builder, proxy_manager)
+    api_requester = ApiRequester(url_builder, proxy_manager, api_key=api_key)
 
     if debug:
         return api_requester.dry_request()
     # ............DataProcessor................................
-    data_processor = DataProcessor(api_requester(), config=config)
+    data_processor = DataProcessor(
+        api_requester(), config=config, parse_dates=parse_dates
+    )
     df = data_processor()
     if basic:
         df = convert(df)
     return df
 
 
-def convert(df):
-    try:
-        df.reset_index(inplace=True)
-        # df["index"] = df["index"].dt.date
-        df.drop(["Tarih_string"], inplace=True, axis=1)
+def convert(df: pd.DataFrame) -> pd.DataFrame:
+    if not isinstance(df, pd.DataFrame):
         return df
-    except:
-        return df
-
-
-def test_get_series2(capsys):
-    with capsys.disabled():
-        # setup()
-        df = get_series("TP.ODEMGZS.BDTTOPLAM", cache=False)
-        assert isinstance(df, pd.DataFrame)
-
-
-def t_stream():
-    import streamlit as st
-
-    df = get_series("TP.ODEMGZS.BDTTOPLAM", cache=True)
-    st.write(df)
+    if df.index.name is not None:
+        df = df.reset_index()
+    if "Tarih_string" in df.columns:
+        df = df.drop(columns=["Tarih_string"])
+    return df
 
 
 __all__ = ("get_series",)
+

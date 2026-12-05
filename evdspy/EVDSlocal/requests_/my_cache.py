@@ -141,7 +141,9 @@ class MyCache:
         return load_pickle(f_hash_path)
 
     def save_cache(self, f, *args, data=None):
-        if isinstance(data, (bool , type(None) )):
+        if isinstance(data, (bool, type(None))):
+            return
+        if isinstance(data, requests.Response) and data.status_code != 200:
             return
 
         f_hash = self.get_func_hash(f, *args)

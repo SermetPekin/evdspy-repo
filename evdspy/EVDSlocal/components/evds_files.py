@@ -162,7 +162,7 @@ ___________________
         self.request_or_cache_resultInfo_.columns = df.columns
         UnixTime = 'UNIXTIME'
         if UnixTime in df.columns:
-            df.drop(UnixTime, axis=1, inplace=True)
+            df = df.drop(columns=[UnixTime])
         if config.current_mode_is_test:
             self.save_excel("testpytest2.xlsx")
         return df
