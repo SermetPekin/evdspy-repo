@@ -162,7 +162,7 @@ datagroup codes (`bie_...`) are kept as written.
 
 EVDS codes are not guessable. Ways to find them:
 1. Browse https://evds3.tcmb.gov.tr, open a series, copy its code (e.g. `TP.TUKFIY2025.GENEL`).
-2. Call `get_series_exp(code).metadata` to confirm what a code is before relying on it.
+2. Call `get_metadata(code)` (evdspy ≥ 2.2.0; or `get_series_exp(code).metadata`) to confirm what a code is before relying on it.
 3. Ask the user for the code if unsure — do not invent codes.
 
 Commonly used codes (verified against EVDS metadata, Dec 2026):
@@ -181,50 +181,44 @@ Commonly used codes (verified against EVDS metadata, Dec 2026):
 | `bie_abres2` | Datagroup: CBRT reserves (gold, FX, total) | weekly |
 
 EVDS series get **rebased and archived** (metadata name ends with `(Archive)` and data stops).
-If a series' latest data is old, check `get_series_exp(code).metadata["SERIE.NAME.ENG"]` and
+If a series' latest data is old, check `get_metadata(code)["SERIE.NAME.ENG"]` and
 look for the replacement series/datagroup on the EVDS site.
 
 ## 6. Recipes
 
-**`tidy` — clean, datetime-indexed frame for analysis or plotting** (works for every frequency;
-each period is dated at its start: `2023-S2` → 2023-07-01, `2023` → 2023-01-01)
-```python
-import pandas as pd
-
-def tidy(df: pd.DataFrame) -> pd.DataFrame:
-    """Normalise any get_series output: DatetimeIndex named 'date', series columns only."""
-    date_col = "Tarih" if "Tarih" in df.columns else df.columns[0]   # 'Tarih' or 'index'
-    s = df[date_col].astype(str).str.strip()
-    s = (s.str.replace(r"^(\d{4})$", r"\1-01-01", regex=True)        # annual: 2023
-          .str.replace(r"^(\d{4})-S1$", r"\1-01-01", regex=True)     # semiannual: 2023-S1
-          .str.replace(r"^(\d{4})-S2$", r"\1-07-01", regex=True)
-          .str.replace(r"^(\d{4})-Q(\d)$", r"\1Q\2", regex=True))    # quarterly: 2023-Q1
-    out = df.drop(columns=[date_col])
-    out.index = pd.Index(
-        [pd.Period(x, "Q").start_time if "Q" in x else pd.to_datetime(x, dayfirst=x[2:3] == "-", errors="coerce")
-         for x in s], name="date")
-    return out.drop(columns=[c for c in ("YEARWEEK", "UNIXTIME") if c in out.columns])
-```
+In evdspy ≥ 2.2.0, `get_series` parses `Tarih` to period-start `Timestamp`s across every frequency and aggregation (`basic=False` returns a `DatetimeIndex` directly), and automatically paginates past the 1,000-row cap — no custom date-parsing or paging boilerplate needed.
 
 **Annual CPI inflation, monthly, to Excel**
 ```python
 from evdspy import get_series
-df = tidy(get_series("TP.TUKFIY2025.GENEL", start_date="01-01-2020", frequency="monthly",
-                     formulas="year_to_year_percent_change", cache=True))
+
+df = get_series("TP.TUKFIY2025.GENEL", start_date="2020-01-01", frequency="monthly",
+                formulas="year_to_year_percent_change", cache=True).set_index("Tarih")
 df = df.rename(columns={"TP.TUKFIY2025.GENEL-3": "cpi_yoy"}).dropna()
 df.to_excel("cpi_yoy.xlsx")
 ```
 
 **Monthly average USD/TRY and EUR/TRY**
 ```python
-df = tidy(get_series(("TP.DK.USD.A.YTL", "TP.DK.EUR.A.YTL"),
-                     start_date="01-01-2020", frequency="monthly", aggregation="avg"))
+df = get_series(("TP.DK.USD.A.YTL", "TP.DK.EUR.A.YTL"),
+                start_date="2020-01-01", frequency="monthly", aggregation="avg",
+                basic=False)  # DatetimeIndex named 'Tarih'
+```
+
+**Inspect series metadata without downloading observations**
+```python
+from evdspy import get_metadata
+
+meta = get_metadata(("TP.TUKFIY2025.GENEL", "TP.DK.USD.A.YTL"))
+print(meta[["SERIE.CODE", "START.DATE", "END.DATE", "UNIT", "FREQUENCY.STR"]])
 ```
 
 **Data + metadata for several tables**
 ```python
+from evdspy import get_series_exp
+
 for group in ("bie_enfbek", "bie_abres2"):
-    res = get_series_exp(group, cache=True, start_date="01-01-2015")
+    res = get_series_exp(group, cache=True, start_date="2015-01-01")
     res.to_excel(f"{group}.xlsx")
 ```
 
@@ -237,24 +231,25 @@ cfg = get_series("TP.TUKFIY2025.GENEL", frequency="monthly", debug=True)  # prin
 
 | Symptom | Likely cause / fix |
 |---|---|
-| Returns `None`/`False`, or no data | Missing/invalid API key (section 1); wrong series code; date range with no data |
-| Series stops at an old date | Series was archived/rebased — see section 5 |
-| Empty or unexpected dates | Dates given as `YYYY-MM-DD` or `MM-DD-YYYY` — must be `DD-MM-YYYY` |
+| `EvdsAuthError` (or `None`/`False` on ≤ 2.1.5) | Missing/invalid `EVDS_API_KEY` (section 1) |
+| `EvdsEmptyDataError` | Wrong series code or date range with no observations |
+| `EvdsRequestError` | Network failure, EVDS HTTP 4xx/5xx, or non-JSON response |
+| Series stops at an old date | Series was archived/rebased — check `get_metadata(code)` (section 5) |
+| `ValueError: Invalid date ...` | Use `"YYYY-MM-DD"`, `"DD-MM-YYYY"`, or `datetime.date` (avoid `MM-DD-YYYY`; evdspy ≤ 2.1.5 requires `"DD-MM-YYYY"` only) |
 | `ValueError: Unknown frequency ...` | Use a name/alias/code from section 4 |
-| Data is daily when monthly was expected | evdspy ≤ 2.1.4 with a misspelled `frequency` (silently fell back to daily) — upgrade or use the canonical name |
+| Data is daily when monthly was expected | evdspy ≤ 2.1.4 with a misspelled `frequency` (silently fell back to daily) — upgrade (`pip install -U evdspy`) or use the canonical name |
 | `AssertionError` | `formulas`/`aggregation` tuple length ≠ number of series |
-| `KeyError: 'Tarih'` or a series code | Date column is `index` with monthly/quarterly `frequency`; formula columns have a `-N` suffix — use `tidy()` |
+| `KeyError` on a series code | Formula columns have a `-N` suffix (e.g. `TP.TUKFIY2025.GENEL-3`); on evdspy ≤ 2.1.5 the date column was `index` for monthly/quarterly |
 | Latest months are `NaN` for some series | Series are published with different lags; `dropna()` per column, not across all |
-| Annual dates are `1970-01-01 00:00:00.000002023` | `pd.to_datetime` read the integer year as nanoseconds — use `tidy()` |
 | Stale numbers | `cache=True` served an old response — rerun with `cache=False` or call `clear_cache()` |
 | Timeouts behind corporate network | Pass `proxy=`/`proxies=` or set `http_proxy`/`https_proxy` in `.env` |
 
 ## 8. Guidance for the agent
 
 - Prefer `cache=True` during exploratory/iterative work to avoid hammering the API.
-- Always pass dates as `DD-MM-YYYY` strings.
+- Pass dates as ISO `"YYYY-MM-DD"`, `"DD-MM-YYYY"`, or `datetime.date` (evdspy ≥ 2.2.0; use `"DD-MM-YYYY"` only if targeting evdspy ≤ 2.1.5).
 - Never print, log, or commit the user's API key; read it from `.env`/environment.
 - When the user describes data in words ("Turkish core inflation", "policy rate"), look up or ask
-  for the exact EVDS code instead of guessing; confirm via `get_series_exp(...).metadata`.
+  for the exact EVDS code instead of guessing; confirm via `get_metadata(code)`.
 - Related projects by the same author: `evdschat` (natural-language/RAG layer on top of evdspy),
   `evdscpp` (C++ client).

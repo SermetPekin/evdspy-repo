@@ -33,8 +33,8 @@
 It gives an AI assistant what it needs to write working evdspy code on the first try:
 
 - API key setup (`.env`, environment variable, `api_key=`, `save()`)
-- every `get_series` / `get_series_exp` parameter, with the allowed `frequency`, `formulas` and `aggregation` values
-- the output shapes (the date column is `Tarih` or `index`; formula columns get a `-N` suffix) and a `tidy()` helper that normalises them
+- every `get_series` / `get_series_exp` / `get_metadata` parameter, with the allowed `frequency`, `formulas`, `aggregation`, `paginate`, and `parse_dates` options
+- normalized date output (`Tarih` period-start timestamps across all frequencies, flexible `YYYY-MM-DD` / `DD-MM-YYYY` / `datetime.date` inputs, and typed exceptions)
 - checked series codes (current CPI is `TP.TUKFIY2025.GENEL`; `TP.FG.J0` is archived), datagroups (`bie_...`), recipes, and a troubleshooting table
 
 The skill is installed with the package (`pip install -U evdspy`), so you can copy it from there.
