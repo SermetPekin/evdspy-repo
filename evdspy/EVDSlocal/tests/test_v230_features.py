@@ -448,7 +448,7 @@ def test_evds_client_shares_session_and_applies_defaults():
 
 
 def test_lazy_imports_and_v230_exports():
-    assert isinstance(__version__, str) and __version__.startswith("2.3.")
+    assert isinstance(__version__, str) and __version__.startswith("2.")
     for sym in ("EvdsClient", "get_categories", "get_datagroups", "search_datagroups", "search_series"):
         assert sym in evdspy.__all__
         assert hasattr(evdspy, sym)

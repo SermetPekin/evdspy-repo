@@ -1,6 +1,3 @@
-from evdspy.EVDSlocal.common.files import Read
-from pathlib import Path
-
 from typing import Union
 
 """
@@ -13,22 +10,8 @@ Usage :
     SingletonOptions().get_valid_value("default_end_date")
     SingletonOptions().get_valid_value("Avoid_Absolute_Paths")
 """
-if "__main__" == __name__:
-    if True:
-        default_series_file_name = "config_series.cfg"
-        default_data_folder_name = "SeriesData"
-        Avoid_Absolute_Paths_ = True
-        Default_Prefix_ = "EVPY_"
-        # options_folder_name = r"IO"
-        DEBUG_LOG_CANCEL = False
-        DEGUB_NOTICE = True
-        DEBUG_PRINT = False
-        default_cache = "daily"  # nocache / hourly
-        default_end_date = "01-12-2030"
-        default_start_date = "01-01-2019"
-else:
-    from ..config.config import *
-    from ..initial.start_options import *
+from ..config.config import *
+from ..initial.start_options import *
 class Options:
     def __init__(self,
                  default_start_date: str,
@@ -69,7 +52,6 @@ class SingletonOptions(object):
         return cls.instance
     def post_init(cls):
         cls.options_ = load_options()
-        # read_user_options_on_load()
     def check(cls):
         disp_message = f"""
        default_cache            :  {cls.options_.default_cache}
@@ -109,47 +91,6 @@ class NotSetYet:
         return False
     def __bool__(self):
         return False
-def read_user_options_on_load():
-    """below this file it will be called"""
-    opts = SingletonOptions()
-    file_name = "options.cfg"
-    if not Path(file_name).is_file():
-        # print(Path(file_name))
-        cls = SingletonOptions()
-        SingletonOptions().set("default_cache_user", cls.options_.default_cache)
-        SingletonOptions().set("default_start_date_user", cls.options_.default_start_date)
-        SingletonOptions().set("default_end_date_user", cls.options_.default_end_date)
-        SingletonOptions().set("avoid_absolute_paths_user", cls.options_.avoid_absolute_paths_user)
-        # raise "file"
-        # print("user options file was not found. Program will continue with default options...")
-        return
-    def read_options_file():
-        cont = Read(file_name, "could not read ")
-        lines = [x for x in cont.splitlines() if not x.strip().startswith("#")]
-        lines = [x.split("#")[0] for x in lines]
-        return tuple(lines)
-    def get_item_from_content(lines: tuple, item: str = None):
-        if item is None:
-            return None
-        for line in lines:
-            if item in line and ":" in line and line.split(":")[0].strip() == item:
-                return line.split(":")[1].strip()
-        return NotSetYet()
-    lines = read_options_file()
-    default_cache_user = get_item_from_content(lines, "cache_freq")
-    default_start_date_user = get_item_from_content(lines, "gl_date_start")
-    default_end_date_user = get_item_from_content(lines, "gl_date_end")
-    default_Avoid_Absolute_Paths_user_string = str(get_item_from_content(lines, "avoid_absolute_paths"))
-    default_avoid_absolute_paths_user = NotSetYet()
-    # default_avoid_absolute_paths_user = NotSetYet() #  'Not set yet'
-    if default_Avoid_Absolute_Paths_user_string.strip().lower() == "false":
-        default_avoid_absolute_paths_user = False
-    if default_Avoid_Absolute_Paths_user_string.strip().lower() == "true":
-        default_avoid_absolute_paths_user = True
-    SingletonOptions().set("default_cache_user", default_cache_user)
-    SingletonOptions().set("default_start_date_user", default_start_date_user)
-    SingletonOptions().set("default_end_date_user", default_end_date_user)
-    SingletonOptions().set("avoid_absolute_paths_user", default_avoid_absolute_paths_user)
 def notest():
     a1 = SingletonOptions()
     print(a1.display())
@@ -164,4 +105,3 @@ def notest():
     print(a3.get_valid_value("default_start_date"))
     print(a3.get_valid_value("default_cache"))
 # notest()
-read_user_options_on_load()

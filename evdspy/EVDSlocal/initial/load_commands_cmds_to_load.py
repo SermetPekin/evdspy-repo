@@ -15,11 +15,7 @@ from ..index_requests.datagroup_individual import get_datagroup_individual_with_
     get_df_datagroup
 from ..messages.error_messages import *
 from ..messages.error_classes import *
-from evdspy.EVDSlocal.initial.load_modules import LoadModulesClass
-from ..initial_setup.initial_setups import *
 from ..requests_.my_cache import delete_cache_folder
-from ..setup_project.user_setup import start_setup_series, start_setup_config
-from evdspy.EVDSlocal.initial_setup.setup_folders import check_folders_setup_necessary, check_setup
 from ..messages.help_messages import welcome_message
 from ..utils.utils_general import *
 from ..index_requests.datagroups import get_datagroups_with_code
@@ -32,18 +28,12 @@ get_df_datagroup
 """
 assert callable(get_df_datagroup)
 def check_which_command_params(params, extra_params: dict):
-    create_series_cmd = CommandLineCommandClass(name_list=("create", "series",),
-                                                func=setup_series)
     help_cmd = CommandLineCommandClass(name_list=("help",),
                                        func=help_evds)
-    create_options_cmd = CommandLineCommandClass(name_list=("create", "options",),
-                                                 func=create_options_file)
-    get_cmd = CommandLineCommandClass(name_list=("get",), func=get)
-    setup_cmd = CommandLineCommandClass(name_list=("setup",), func=setup)
     menu_cmd = CommandLineCommandClass(name_list=("menu",), func=menu)
     save_cmd = CommandLineCommandClass(name_list=("save",), func=save)
-    console_cmd = CommandLineCommandClass(name_list=("console",), func=console_load)
-    menu_list = (create_series_cmd, create_options_cmd, get_cmd, setup_cmd, menu_cmd, help_cmd, save_cmd, console_cmd)
+    ui_cmd = CommandLineCommandClass(name_list=("ui",), func=ui)
+    menu_list = (menu_cmd, help_cmd, save_cmd, ui_cmd)
     def check_item_exists(element, format_cmd_list):
         return element in format_cmd_list
     def check_item_exists_wrapper(item):
@@ -66,6 +56,16 @@ def menu():
     """
     menu_helper()
 # -------------------------------- Entry point ---cmd line prompt------------------------------------
+def ui(port=None):
+    """
+    Opens the evdspy Streamlit app in your browser to search, browse,
+    preview and export EVDS series.
+    :return: exit code of the Streamlit process
+    """
+    from evdspy.ui import launch
+
+    return launch(port=port)
+# -------------------------------- Entry point ---cmd line prompt------------------------------------
 def console_main(test_args=None):
     # test_args = tuple(["series", "create"])
     if test_args:
@@ -79,14 +79,6 @@ def console_main(test_args=None):
 # -------------------------------- Entry point ---cmd line prompt------------------------------------
 def console_main_from_the_menu():
     welcome_message()
-def easy_setup():
-    setup()
-def setup_again():
-    setup()
-def setup():
-    SetupInitial().setup()
-    start_setup_config(onsetup=True)
-    create_series_text_example(onsetup=True)
 def help_evds():
     display_help_messages()
 def help_():
@@ -95,14 +87,6 @@ def h():
     return help_evds()
 def help_evdspy():
     return help_evds()
-def check():
-    print_with_updating_style("checking....")
-    lmc = LoadModulesClass()
-    lmc.check()
-def show():
-    lmc = LoadModulesClass()
-    lmc.series_from_file()
-    lmc.summary()
 def get_input(msg):
     if config.current_mode_is_test:
         return "test"
@@ -117,10 +101,6 @@ def save_api_key_to_file_main(api_key):
         get_input: Callable = get_input
         wait: Callable = wait
     save_api_key_to_file(instance=transfer(), api_key_answer=api_key)
-def console_load():
-    ...
-def check_setup_runtime():
-    return not check_folders_setup_necessary()
 def check_if_api_set_before_get():
     if not check_api_key():
         print_with_failure_style(api_key_not_set_msg)
@@ -135,29 +115,6 @@ def check_if_api_set_before_get():
         print_with_success_style("finished")
         return True
     return True
-def get():
-    if not check_setup():
-        print_with_updating_style("Checking setup...")
-        # setup_folders()
-        SetupInitial().setup()
-    if not check_if_api_set_before_get():
-        return
-    try:
-        lmc = LoadModulesClass()
-        lmc.series_from_file()
-        # lmc.display_items(lmc.series_from_file())
-        lmc.summary()
-        # try:
-        #     lmc.evds_list[0].df.plot(x='TP.ODEMGZS.BDTTOPLAM', y='Index', style='o')
-        # except:
-        #     pass
-    except SeriesFileDoesNotExists:
-        print("...")
-        # print(SeriesFileDoesNotExists().message)
-def get_df_test():
-    LoadModulesClass().series_from_file()
-    LoadModulesClass().summary()
-    return LoadModulesClass().evds_list[0].df
 from ..config.apikey_class import *
 from evdspy.EVDSlocal.requests_.lower_energy import *
 from typing import List
@@ -305,21 +262,6 @@ def show_apikey():
         print_with_success_style(f"EVDS_API_KEY is configured: {ApikeyClass.obscure(key)}")
     else:
         print_with_failure_style("EVDS_API_KEY is not set. Add it to .env or select 'Save API key to .env'.")
-from ..series_format.series_creator import *
-def create_series_file():
-    return create_series_text_example()
-def csf():
-    return create_series_file()
-def setup_series():
-    start_setup_series()
-def setup_user_options():
-    start_setup_config(onsetup=False)
-def create_options_file():
-    setup_user_options()
-def cof():
-    create_options_file()
-def setup_series_steps():
-    return setup_series()
 def console():
     return -1
 def get_develop_vers_main():
@@ -465,6 +407,7 @@ def main_exit_function():
 
 def menu_display():
     menu_items = [
+        MenuItem(ui, "Open web app", "Search, browse, chart & export in your browser (Streamlit)"),
         MenuItem(_menu_search_series, "Search series", "Search EVDS3 series codes by keyword"),
         MenuItem(_menu_browse_categories, "Browse categories", "List EVDS3 categories and datagroups"),
         MenuItem(_menu_fetch_series, "Fetch series", "Download series data & metadata (optional Excel export)"),

@@ -3,6 +3,11 @@ Live Series Discovery & Metadata
 
 ``evdspy`` provides first-class EVDS3 catalog functions so you can browse categories, inspect datagroups, search series by keyword, and fetch series metadata without leaving Python.
 
+.. tip::
+
+   To explore the catalog interactively, run ``evdspy ui`` and use the **Search** and
+   **Browse** pages (see :doc:`web_app`). The same functions documented here power them.
+
 All catalog helpers default to ``cache=True`` (JSON cache with live TTL), resolve ``EVDS_API_KEY`` lazily, and return clean ``pandas.DataFrame`` objects.
 
 ``get_categories``

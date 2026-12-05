@@ -37,25 +37,13 @@ ${current_menu_appears}
 help_evds() :
 -------------
     to see a list of initial commands
-    to check setup and reinitialize some installations.
-check():
+get_series("TP.DK.USD.A.YTL", start_date="01-01-2024"):
 -------------
-    see current installation status
-setup()   :
+    # fetches series / datagroup data as a pandas DataFrame
+    # see also get_series_exp(...) which returns data together with metadata
+ui():
 -------------
-    # this function helps you setup your project by asking your preferences step by step
-    setup()
-get():
--------------
-    # this will check for your current config_series.cfg file
-    # if proper data series codes are given it will either download them
-    # or use latest cache from your local environment
-    # to provide other cache options such as nocache / daily / hourly you may change your
-    # defaults or give arguments such as
-        get(cache="daily")
-        get(cache = "nocache")
-        or to go with default from your option file
-        get()
+    # opens the Streamlit app in your browser (same as `evdspy ui` on the command line)
 save("MyApiKey" ):
 -------------
     # saves EVDS_API_KEY to your local .env file and sets it for the current session.
@@ -65,13 +53,6 @@ save():
 -------------
     When you call it with not argument program will ask for your key and do the same
     above
-create_series_file():
--------------
-    # creates example `config_series.cfg` evdspy input file (EIF) formatted
-    # you may modify it accordingly, you may user separator of `--++--` between different series groups
-    create_series_file()
-    # or
-    csf()
 menu() :
 -------------
 Quickly setup your work environment run commands from the menu.
@@ -97,24 +78,15 @@ def welcome_message():
     This welcome and help message will show up when you use `evdspy` command with no parameters...
     --------------------------------------------------------------------------------------------------
     Some parameters are listed below. If there is another command you are looking for you may check the menu option.
-    $ evdspy setup
+    $ evdspy ui
     --------------
-        creates initial folders for your environment to save data and caches
+        Opens the web app to search, browse, chart and export EVDS series
     $ evdspy menu
     --------------
-        Loads the menu
-    $ evdspy create series
-    --------------
-        Creates series file (leaves untouched if exists)
-    $ evdspy create options
-    --------------
-        creates options on the current folder
+        Loads the terminal menu
     $ evdspy save
     --------------
         prompts for your EVDS API key and saves EVDS_API_KEY to your local .env file
-    $ evdspy get
-    --------------
-        makes request from EVDS API and creates excel files regarding information on your series file
     $ evdspy help
     --------------
         shows help and some documentation from command line

@@ -32,10 +32,7 @@ def test_clean_chars(capsys):
 
 
 def test_cache_or_raw_fnc(capsys):
-    from evdspy import setup
-
     with capsys.disabled():
-        setup()
         fnc = lambda x: x ** 2
         f = cache_or_raw_fnc(fnc, True)
         f2 = cache_or_raw_fnc(fnc, False)

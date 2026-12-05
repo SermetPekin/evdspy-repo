@@ -5,8 +5,19 @@
 
 # evdspy
 
-A clean, modern Python client for the **EVDS3 API** of the Central Bank of the Republic of Türkiye (CBRT / TCMB).
+A clean, modern Python client **and web app** for the **EVDS3 API** of the Central Bank of the Republic of Türkiye (CBRT / TCMB).
 
+```bash
+pip install -U evdspy
+evdspy ui        # search, chart and export EVDS series in your browser
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/SermetPekin/evdspy-repo/main/docs/source/images/fetch.png" alt="evdspy web app: a basket of exchange-rate series and datagroups fetched at monthly frequency and charted" width="900">
+  <br><em><code>evdspy ui</code>: collect series and whole datagroups in a basket, then chart and export them.</em>
+</p>
+
+- **Web app** — `evdspy ui` opens a browser app to find series codes, chart them, export CSV/Excel, and copy ready-to-run Python code. No code needed to get started.
 - **Automatic pagination** past EVDS's 1,000-row cap — long daily/weekly ranges never silently lose history.
 - **Consistent dates** — `Tarih` is always parsed to period-start `Timestamp`s across all frequencies, and `start_date`/`end_date` accept `"YYYY-MM-DD"`, `"DD-MM-YYYY"`, or `datetime.date`.
 - **Live catalog discovery** — browse categories, datagroups, and search series directly in Python (`get_categories`, `get_datagroups`, `search_datagroups`, `search_series`, `get_metadata`).
@@ -23,6 +34,61 @@ pip install -U evdspy
 ```
 
 Requires **Python 3.10+**.
+
+---
+
+## Explore in Your Browser (`evdspy ui`)
+
+The fastest way to find the right series code and see the data:
+
+```bash
+evdspy ui
+```
+
+This opens a local web app (built with Streamlit) at `http://localhost:8501`. Prefer Python? `from evdspy import ui; ui()` does the same.
+
+**A typical session:**
+
+1. **Search** for `exchange rates` (or **Browse** category → datagroup) and tick the series you want, or add **all series of a datagroup** in one click. They collect in the sidebar **basket**, where you can remove items or jump straight to **Fetch**.
+
+   <img src="https://raw.githubusercontent.com/SermetPekin/evdspy-repo/main/docs/source/images/search.png" alt="Search page: series matching 'buying' ticked and added to the sidebar basket" width="800">
+
+2. **Fetch** the basket: pick dates, frequency (e.g. monthly), aggregation, and a formula (e.g. year-over-year %).
+3. Explore the interactive chart, then **download CSV or Excel** (data + metadata sheets), or **copy the generated Python code** into your notebook:
+
+```python
+from evdspy import get_series_exp
+
+result = get_series_exp(
+    ['TP.DK.USD.A.YTL', 'TP.DK.EUR.A.YTL'],
+    start_date='01-01-2023',
+    end_date='31-12-2025',
+    frequency='monthly',
+    aggregation='avg',
+)
+df = result.data
+```
+
+| Page | What it does |
+|---|---|
+| **Search** | Find **series** (names, codes, tags, optionally inside one `bie_...` datagroup) or **datagroups** (complete EVDS tables). For datagroups you can copy their codes as a ready-made Python list, download the results, or download the full catalog of all EVDS datagroups. Searches are kept in the URL, so you can bookmark them. |
+| **Browse** | Drill down from category → datagroup → series. Add selected series, all series, or the **whole datagroup** to the basket. |
+| **Fetch** | Chart with zoom, data and metadata tables, CSV / Excel downloads, and the equivalent `get_series_exp(...)` code. Each datagroup in the basket becomes its own table next to your combined series; Excel gets one sheet per table. More than 10 series from one datagroup are downloaded in a single datagroup request. |
+| **Settings** | API key status (masked), paste a key for the session or save it to `.env` (checked with EVDS first), cache size and **Clear cache**, version. |
+
+> **Just looking for table names?** Switch **Search** to *Datagroups*, type a topic such as `inflation expectations`, tick the tables you like, and copy the generated list:
+>
+> ```python
+> datagroups = [
+>     'bie_enfbek',  # Sectoral Inflation Expectations
+> ]
+> ```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/SermetPekin/evdspy-repo/main/docs/source/images/datagroups.png" alt="Datagroup search: two exchange-rate tables ticked, with their codes shown as a Python list" width="800">
+</p>
+
+No key yet? Start the app anyway: **Settings** walks you through adding one. The app runs locally and only sends your key to EVDS.
 
 ---
 
@@ -43,11 +109,11 @@ Get a free API key from your [EVDS3 Profile](https://evds3.tcmb.gov.tr/login) (*
    df = get_series("TP.DK.USD.A.YTL", api_key="YOUR_API_KEY")
    ```
 
-> You can also run `evdspy save` (or `from evdspy import save; save("YOUR_API_KEY")`) to write `EVDS_API_KEY` into your local `.env` file. Make sure `.env` is in `.gitignore`.
+> Or open `evdspy ui` → **Settings**, paste your key, and choose **Save to .env**. You can also run `evdspy save` (or `from evdspy import save; save("YOUR_API_KEY")`) to write `EVDS_API_KEY` into your local `.env` file. Make sure `.env` is in `.gitignore`.
 
 ---
 
-## Quick Start
+## Quick Start in Python
 
 ```python
 from evdspy import get_series
@@ -88,6 +154,8 @@ reserves = get_series("bie_abres2", start_date="2020-01-01", cache=True)
 ---
 
 ## Live Series Discovery & Metadata
+
+> Prefer clicking to typing? `evdspy ui` → **Search** / **Browse** does all of this in the browser and generates the code for you.
 
 Find categories, datagroups, and series codes directly in Python without leaving your notebook or script:
 
@@ -228,25 +296,6 @@ https_proxy=http://proxy.example.com:80
 ```
 
 Or per call: `get_series("TP.DK.USD.A.YTL", proxy="http://proxy.example.com:80")` / `no_proxy=True`.
-
----
-
-## Interactive Terminal Menu (`evdspy menu`)
-
-Explore EVDS3 categories, search series codes, preview/export data to Excel, and check your API key or cache directly from the terminal:
-
-```bash
-evdspy menu
-```
-
-Or from Python:
-
-```python
-from evdspy import menu
-menu()
-```
-
-Menu actions include **Search series**, **Browse categories** (supports parent categories like `10` or `25`), **Fetch series** (with optional `.xlsx` export), **API key status** (obscured), **Save API key to `.env`**, and **Clear cache**. Type `q` or press `Ctrl+C` to exit.
 
 ---
 

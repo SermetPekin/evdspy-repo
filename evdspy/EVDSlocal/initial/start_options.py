@@ -23,8 +23,6 @@ def check_if_this_is_pytest():
 if True:
     """temporarily cancel mock requests and do real requests"""
     temp_cancel_mock_request = True
-    """series file name """
-    default_series_file_name = "config_series.cfg"
     """series data folder name """
     default_data_folder_name = "SeriesData"
     """ for security as a default value it is True to avoid polluting existing folders with unwanted excel files """

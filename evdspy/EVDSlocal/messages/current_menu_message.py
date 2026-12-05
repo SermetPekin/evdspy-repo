@@ -6,18 +6,11 @@ current_menu_appears = """
         --------------------------------------------------
                              M E N U
         --------------------------------------------------
-                       1. check setup
-                       2. setup
-                       3. create user options file
-                       4. create series file
-                       5. add new series group
-                       6. get data
-                       7. get categories
-                       8. help
-                       9. show api key
-                       10. save api key to file
-                       11. remove cache folders
-                       12. evdspy as a command line prompt
-                       13. version
-                       14. console
+                       1. Search series
+                       2. Browse categories
+                       3. Fetch series
+                       4. API key status
+                       5. Save API key to .env
+                       6. Clear cache
+                       7. Version
 """

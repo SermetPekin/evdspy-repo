@@ -7,7 +7,7 @@ from evdspy.EVDSlocal.utils.utils_general import *
 from ..components.api_params import get_enum_with_value
 from ..components.options_class import load_options, SingletonOptions
 from ..common.url_clean import remove_api_key
-from evdspy.EVDSlocal.series_format.stats.save_stats_of_requests import Report
+from evdspy.EVDSlocal.stats.save_stats_of_requests import Report
 from evdspy.EVDSlocal.config.apikey_class import ApikeyClass
 from typing import Union
 import os
@@ -158,7 +158,7 @@ class MyCache:
         try:
             save_pickle(f_hash_path, data)
         except:
-            print("Cache folder may be deleted.\n setup() in order to create...")
+            print("Cache folder may be deleted.\n it will be recreated on the next request...")
 
 
 def name_format_pickle(file_name: str):
@@ -179,7 +179,7 @@ def load_pickle(file_name: str, verbose=False) -> Union[bool, requests.models.Re
     msg = f"""
     ---------------------------------
     Recent cache was found for this request phrase. It will be loaded instead of making a new redundant request
-    You may change cache options in options file.
+    Use clear_cache() to force fresh requests.
     cache loaded...({file_name_full})
     ---------------------------------
 """

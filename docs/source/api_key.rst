@@ -9,6 +9,11 @@ Get a free API key from your `CBRT EVDS3 Profile <https://evds3.tcmb.gov.tr/logi
 2. The ``EVDS_API_KEY`` environment variable (can be set or loaded via ``load_dotenv()`` before or after importing ``evdspy``).
 3. A local ``.env`` file (auto-discovered from the current directory or nearest parent directory).
 
+.. tip::
+
+   The quickest route: run ``evdspy ui``, open **Settings**, paste your key, and choose
+   **Save to .env**. The app checks the key with EVDS before saving it.
+
 Using a ``.env`` File (Recommended)
 -----------------------------------
 

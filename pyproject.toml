@@ -3,8 +3,8 @@
 
 [tool.poetry]
 name = "evdspy"
-version = "2.3.4"
-description = "A versatile interface for the 'EDDS' (EVDS) API of the Central Bank of the Republic of Türkiye (https://evds3.tcmb.gov.tr/dokumanlar). This package allows users to easily access and manage economic data through a user-friendly menu function. It features a robust caching mechanism to enhance the efficiency of data requests by storing frequently accessed data for selected periods. Required API keys can be obtained by registering on the EVDS website."
+version = "2.4.0"
+description = "A versatile interface for the 'EDDS' (EVDS) API of the Central Bank of the Republic of Türkiye (https://evds3.tcmb.gov.tr/dokumanlar). This package allows users to easily access and manage economic data through a Streamlit web app (`evdspy ui`) and a terminal menu. It features a robust caching mechanism to enhance the efficiency of data requests by storing frequently accessed data for selected periods. Required API keys can be obtained by registering on the EVDS website."
 authors = ["Sermet Pekin <sermet.pekin@gmail.com>"]
 license = "MIT"
 readme = "README.md"
@@ -33,6 +33,7 @@ rich = ">=12.5.1"
 requests = ">=2.28.1"
 python-dotenv = ">=1.0.0"
 urllib3 = ">=2.6.0"
+streamlit = ">=1.68.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = ">=7.0.0"
