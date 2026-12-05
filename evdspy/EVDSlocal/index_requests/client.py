@@ -52,6 +52,7 @@ class EvdsClient:
         paginate: bool = True,
         parse_dates: bool = True,
         basic: bool = True,
+        align_start_date: bool = False,
         session: Optional[requests.Session] = None,
     ):
         self.api_key = api_key
@@ -66,6 +67,7 @@ class EvdsClient:
         self.paginate = paginate
         self.parse_dates = parse_dates
         self.basic = basic
+        self.align_start_date = align_start_date
         self._owns_session = session is None
         self.session: requests.Session = session if session is not None else requests.Session()
 
@@ -109,6 +111,7 @@ class EvdsClient:
         params.setdefault("basic", self.basic)
         params.setdefault("paginate", self.paginate)
         params.setdefault("parse_dates", self.parse_dates)
+        params.setdefault("align_start_date", self.align_start_date)
         return _get_series(
             index=index,
             start_date=start_date,
@@ -134,6 +137,7 @@ class EvdsClient:
         params.setdefault("basic", self.basic)
         params.setdefault("paginate", self.paginate)
         params.setdefault("parse_dates", self.parse_dates)
+        params.setdefault("align_start_date", self.align_start_date)
         return _get_series_exp(
             index=index,
             start_date=start_date,

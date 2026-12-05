@@ -134,9 +134,39 @@ def _normalize_cat_id(value: Any) -> str:
     return text
 
 
+def _collect_descendant_category_ids(
+    cats_df: pd.DataFrame, root_id: str
+) -> set[str]:
+    """Return ``root_id`` plus all descendant CATEGORY_IDs using UST_CATEGORY_ID."""
+    ids = {root_id}
+    if (
+        not isinstance(cats_df, pd.DataFrame)
+        or "CATEGORY_ID" not in cats_df.columns
+        or "UST_CATEGORY_ID" not in cats_df.columns
+    ):
+        return ids
+
+    children_by_parent: dict[str, list[str]] = {}
+    for _, row in cats_df.iterrows():
+        cid = _normalize_cat_id(row.get("CATEGORY_ID"))
+        pid = _normalize_cat_id(row.get("UST_CATEGORY_ID"))
+        if cid and pid:
+            children_by_parent.setdefault(pid, []).append(cid)
+
+    frontier = [root_id]
+    while frontier:
+        current = frontier.pop()
+        for child in children_by_parent.get(current, ()):
+            if child not in ids:
+                ids.add(child)
+                frontier.append(child)
+    return ids
+
+
 def get_datagroups(
     category_id: Optional[Union[int, float, str]] = None,
     datagroup: Optional[str] = None,
+    include_subcategories: bool = True,
     cache: bool = True,
     proxy: Optional[str] = None,
     proxies: Optional[dict[str, str]] = None,
@@ -153,14 +183,18 @@ def get_datagroups(
     Follows the official EVDS3 ``datagroups`` endpoint (``mode=0`` for all
     datagroups, ``mode=1&code=<code>`` for a single datagroup). When
     ``category_id`` is provided, fetches ``mode=0`` and filters locally by
-    ``CATEGORY_ID`` (since EVDS3 removed ``mode=2``).
+    ``CATEGORY_ID`` (expanding child subcategories automatically when
+    ``include_subcategories=True``).
 
     Parameters
     ----------
     category_id : int, float, or str, optional
-        Filter datagroups belonging to this EVDS3 ``CATEGORY_ID`` (e.g. ``1001``).
+        Filter datagroups belonging to this EVDS3 ``CATEGORY_ID`` (e.g. ``10`` or ``1001``).
     datagroup : str, optional
         Fetch metadata for a single datagroup code via ``mode=1`` (e.g. ``'bie_yssk'``).
+    include_subcategories : bool, default True
+        When True and ``category_id`` is a parent category (e.g. ``10``), include
+        datagroups from all descendant subcategories (e.g. ``1001``, ``100301``).
     """
     if datagroup is not None:
         code = str(datagroup).strip()
@@ -168,8 +202,7 @@ def get_datagroups(
     else:
         url = f"{EVDS_BASE_URL}/datagroups/mode=0&type=json"
 
-    payload = _fetch_catalog_json(
-        url,
+    common_kwargs = dict(
         cache=cache,
         proxy=proxy,
         proxies=proxies,
@@ -181,6 +214,8 @@ def get_datagroups(
         cache_ttl=cache_ttl,
         session=session,
     )
+
+    payload = _fetch_catalog_json(url, **common_kwargs)
     df = _records_to_df(
         payload,
         f"EVDS returned no datagroups for datagroup={datagroup!r}, category_id={category_id!r}.",
@@ -189,8 +224,16 @@ def get_datagroups(
     if category_id is not None and datagroup is None:
         target = _normalize_cat_id(category_id)
         if "CATEGORY_ID" in df.columns:
-            mask = df["CATEGORY_ID"].map(_normalize_cat_id) == target
-            df = df.loc[mask].reset_index(drop=True)
+            norm_col = df["CATEGORY_ID"].map(_normalize_cat_id)
+            matched = df.loc[norm_col == target]
+            if include_subcategories and matched.empty:
+                try:
+                    cats_df = get_categories(**common_kwargs)
+                    descendants = _collect_descendant_category_ids(cats_df, target)
+                    matched = df.loc[norm_col.isin(descendants)]
+                except Exception:
+                    pass
+            df = matched.reset_index(drop=True)
         if df.empty:
             raise EvdsEmptyDataError(
                 f"EVDS returned no datagroups for category_id={category_id!r}."

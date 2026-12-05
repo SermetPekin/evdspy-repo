@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import re
 from typing import Any, Callable, Literal, Optional, Union
 
 import pandas as pd
@@ -136,6 +137,71 @@ class Result:
     def __post_init__(self):
         self.to_excel = self.write
 
+    def rename_columns(
+        self, lang: Literal["eng", "en", "tr"] = "eng", inplace: bool = False
+    ) -> pd.DataFrame:
+        """Return a copy of ``self.data`` with series code columns renamed to readable labels.
+
+        Parameters
+        ----------
+        lang : ``'eng'`` (or ``'en'``) or ``'tr'``, default ``'eng'``
+            Choose English (``SERIE.NAME.ENG``) or Turkish (``SERIE.NAME``) labels.
+        inplace : bool, default False
+            If True, also replaces ``self.data`` with the renamed DataFrame.
+        """
+        lang_key = str(lang).strip().lower()
+        if lang_key in ("eng", "en"):
+            primary, fallback = "SERIE.NAME.ENG", "SERIE.NAME"
+        elif lang_key == "tr":
+            primary, fallback = "SERIE.NAME", "SERIE.NAME.ENG"
+        else:
+            raise ValueError(f"Unknown lang {lang!r}. Use 'eng' or 'tr'.")
+
+        if not isinstance(self.data, pd.DataFrame) or not isinstance(self.metadata, pd.DataFrame):
+            return self.data
+
+        code_col = "SERIE.CODE" if "SERIE.CODE" in self.metadata.columns else "SERIE_CODE"
+        if code_col not in self.metadata.columns:
+            return self.data.copy()
+
+        label_map: dict[str, str] = {}
+        for _, row in self.metadata.iterrows():
+            code = str(row.get(code_col, "")).strip()
+            if not code:
+                continue
+            name = row.get(primary)
+            if not isinstance(name, str) or not name.strip():
+                name = row.get(fallback)
+            if isinstance(name, str) and name.strip():
+                label_map[code] = name.strip()
+
+        formula_suffix_re = re.compile(r"^(.*)-([0-8])$")
+        proposed: list[tuple[str, str]] = []
+        for col in self.data.columns:
+            col_str = str(col)
+            if col_str in label_map:
+                proposed.append((col_str, label_map[col_str]))
+                continue
+            m = formula_suffix_re.match(col_str)
+            if m and m.group(1) in label_map:
+                proposed.append((col_str, f"{label_map[m.group(1)]} (-{m.group(2)})"))
+            else:
+                proposed.append((col_str, col_str))
+
+        # Disambiguate duplicate target labels by appending [CODE]
+        counts: dict[str, int] = {}
+        for _, target in proposed:
+            counts[target] = counts.get(target, 0) + 1
+
+        rename_dict = {
+            orig: (f"{target} [{orig}]" if counts[target] > 1 and target != orig else target)
+            for orig, target in proposed
+        }
+        renamed = self.data.rename(columns=rename_dict)
+        if inplace:
+            self.data = renamed
+        return renamed
+
     def __str__(self):
         content = super().__str__()
 
@@ -197,6 +263,7 @@ def get_series_exp(
     basic: bool = True,
     paginate: bool = True,
     parse_dates: bool = True,
+    align_start_date: bool = False,
     timeout: Optional[float] = DEFAULT_TIMEOUT,
     retries: int = DEFAULT_RETRIES,
     backoff_factor: float = DEFAULT_BACKOFF_FACTOR,
@@ -206,7 +273,7 @@ def get_series_exp(
     """Retrieve economic data series together with their EVDS metadata.
 
     Accepts the same parameters as ``get_series`` plus ``meta_cache`` and returns
-    a ``Result`` object with ``.data``, ``.metadata``, and ``.to_excel()``.
+    a ``Result`` object with ``.data``, ``.metadata``, ``.rename_columns()``, and ``.to_excel()``.
     """
     from evdspy.EVDSlocal.index_requests.user_requests import ProxyManager
 
@@ -228,6 +295,7 @@ def get_series_exp(
         basic=basic,
         paginate=paginate,
         parse_dates=parse_dates,
+        align_start_date=align_start_date,
         timeout=timeout,
         retries=retries,
         backoff_factor=backoff_factor,

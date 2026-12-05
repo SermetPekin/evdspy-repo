@@ -176,6 +176,9 @@ def test_pyproject_version_and_dependency_hygiene():
         assert "\npytest" not in deps_section
 
 
+    assert (REPO_ROOT / "evdspy" / "py.typed").is_file(), "PEP 561 py.typed marker must exist"
+
+
 def test_cli_help_runs_cleanly_without_pytest(tmp_path):
     code = """
 import sys

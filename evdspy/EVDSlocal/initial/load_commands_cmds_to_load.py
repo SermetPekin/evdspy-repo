@@ -269,18 +269,11 @@ def save_apikey(api_key: str = None):
 def check_apikey_and_then_save(api_key_from_user):
     if not obvious_checks_of_api_key(api_key_from_user):
         print_with_failure_style(
-                f"The text you entered does not meet criteria to be an valid api key. \n"
-                f"{indent}(length of api key cannot be less then 10)  ")
+                f"The text you entered does not meet criteria to be a valid api key. \n"
+                f"{indent}(length of api key cannot be less than 10)  ")
         return False
-    """this function will save redundant requests by catching earlier check results """
-    if not check_api_key_with_low_energy(api_key_from_user):
-        return False
-    """"""
-    """ SAVE IT TO FILE """
     save_api_key_to_file_main(api_key_from_user)
-    """ SAVE IT FOR RUNTIME """
     ApikeyClass().set_api_key_runtime(value=api_key_from_user)
-    # show_apikey()
     return True
 def set_apikey_input(api_key=None, from_console=False):
     exit_words = ["e", "exit"]
@@ -303,13 +296,15 @@ def check_api_key():
     apikeyobj = ApikeyClass()
     return apikeyobj.get_valid_api_key()
 def show_apikey():
-    apikeyobj = ApikeyClass()
-    # k = apikeyobj.get_api_keys_dict()
-    valid = apikeyobj.get_valid_api_key()
-    disp = f"""
-    valid api key : {valid}
-"""
-    print_with_success_style(disp)
+    from evdspy.EVDSlocal.index_requests.user_requests.Api_requester import (
+        _resolve_api_key_lazily,
+    )
+
+    key = _resolve_api_key_lazily(check=False)
+    if key:
+        print_with_success_style(f"EVDS_API_KEY is configured: {ApikeyClass.obscure(key)}")
+    else:
+        print_with_failure_style("EVDS_API_KEY is not set. Add it to .env or select 'Save API key to .env'.")
 from ..series_format.series_creator import *
 def create_series_file():
     return create_series_text_example()
@@ -376,36 +371,112 @@ def remove_cache():
     else:
         print_with_failure_style("cahce folder coould not be removed...")
 
+def _menu_search_series():
+    from rich.console import Console
+    from rich.table import Table
+    from evdspy.EVDSlocal.index_requests.catalog import search_series
+
+    query = get_input("Search keyword (e.g. 'consumer price' or 'USD'): ").strip()
+    if not query:
+        return
+    dg = get_input("Optional datagroup code (leave blank to search all): ").strip() or None
+    df = search_series(query, datagroup=dg)
+    if df.empty:
+        print_with_info_style(f"No series matched {query!r}.")
+        return
+    table = Table(title=f"Matching EVDS3 Series ({len(df)} total, showing up to 25)")
+    table.add_column("Code", style="cyan", no_wrap=True)
+    table.add_column("Datagroup", style="magenta", no_wrap=True)
+    table.add_column("Name (ENG)", style="green")
+    for _, row in df.head(25).iterrows():
+        table.add_row(
+            str(row.get("SERIE_CODE", "")),
+            str(row.get("DATAGROUP_CODE", "")),
+            str(row.get("SERIE_NAME_ENG") or row.get("SERIE_NAME") or ""),
+        )
+    Console().print(table)
+
+
+def _menu_browse_categories():
+    from rich.console import Console
+    from rich.table import Table
+    from evdspy.EVDSlocal.index_requests.catalog import get_categories, get_datagroups
+
+    cats = get_categories()
+    table = Table(title=f"EVDS3 Categories ({len(cats)} total, showing top 25)")
+    table.add_column("Category ID", justify="right", style="cyan", no_wrap=True)
+    table.add_column("Title (ENG)", style="green")
+    table.add_column("Title (TR)", style="magenta")
+    for _, row in cats.head(25).iterrows():
+        cat_id = row.get("CATEGORY_ID", "")
+        if isinstance(cat_id, float) and cat_id.is_integer():
+            cat_id = int(cat_id)
+        table.add_row(
+            str(cat_id),
+            str(row.get("TOPIC_TITLE_ENG", "")),
+            str(row.get("TOPIC_TITLE_TR", "")),
+        )
+    Console().print(table)
+
+    chosen = get_input("Enter a Category ID to list its datagroups (blank to go back): ").strip()
+    if not chosen:
+        return
+    dgs = get_datagroups(category_id=chosen)
+    dg_table = Table(title=f"Datagroups for category {chosen} ({len(dgs)} found)")
+    dg_table.add_column("Datagroup Code", style="cyan", no_wrap=True)
+    dg_table.add_column("Name (ENG)", style="green")
+    dg_table.add_column("Freq", style="magenta")
+    for _, row in dgs.head(30).iterrows():
+        dg_table.add_row(
+            str(row.get("DATAGROUP_CODE", "")),
+            str(row.get("DATAGROUP_NAME_ENG") or row.get("DATAGROUP_NAME") or ""),
+            str(row.get("FREQUENCY_STR", "")),
+        )
+    Console().print(dg_table)
+
+
+def _menu_fetch_series():
+    from evdspy.EVDSlocal.index_requests.get_series_indexes_exp import get_series_exp
+
+    code = get_input("Series or datagroup code (e.g. TP.DK.USD.A.YTL): ").strip()
+    if not code:
+        return
+    start = get_input("Start date YYYY-MM-DD (blank for 2024-01-01): ").strip() or "2024-01-01"
+    freq = get_input("Frequency (blank for native, or month/quarter/yearly): ").strip() or None
+    res = get_series_exp(code, start_date=start, frequency=freq, cache=True)
+    print(res.data.tail(10))
+    out = get_input("Save to Excel filename (blank to skip): ").strip()
+    if out:
+        if not out.endswith(".xlsx"):
+            out += ".xlsx"
+        res.to_excel(out)
+
+
+def _menu_clear_cache():
+    from evdspy.EVDSlocal.common.clear_cache_folder import clear_cache
+
+    clear_cache()
+    print_with_success_style("Cleared ~/.cache/evdspy.")
+
+
 def main_exit_function():
     ...
-def menu_display():
-    funcs = [
-            ("help", help_),
-           
-            ("check setup", check),
-            ("setup", setup),
-            # ("add new series group ", setup_series_steps),
-     
-            ("Data", get_categories_main),  # next version
-            ("(auto) get series from file", get),
-            # ("get data groups (on development) ", get_datagroups_data_main),  # next version
-            ("show api key", show_apikey),
-            ("save api key to file", set_apikey_input),
-            ("create user options file", create_options_file),
-            ("create series file", create_series_file),
-           
-            ("remove cache folders", remove_cache),
-            ("evdspy as a command line prompt", console_main_from_the_menu),
-            # ("version", version),
-            ("py version", py_version),
-            # ("check compatibility of your python version", check_compat),
-    ]
 
-    menu_items = list(map(lambda x: MenuItem(x[1], x[0]), funcs))
+
+def menu_display():
+    menu_items = [
+        MenuItem(_menu_search_series, "Search series", "Search EVDS3 series codes by keyword"),
+        MenuItem(_menu_browse_categories, "Browse categories", "List EVDS3 categories and datagroups"),
+        MenuItem(_menu_fetch_series, "Fetch series", "Download series data & metadata (optional Excel export)"),
+        MenuItem(show_apikey, "API key status", "Check whether EVDS_API_KEY is configured"),
+        MenuItem(set_apikey_input, "Save API key to .env", "Write EVDS_API_KEY into ./.env"),
+        MenuItem(_menu_clear_cache, "Clear cache", "Delete cached EVDS JSON responses"),
+        MenuItem(version, "Version", "Show evdspy version"),
+    ]
     MenuMaker(
-            menu_items=menu_items,
-            exit_item=True,
-            exit_menu_call_back=main_exit_function
+        menu_items=menu_items,
+        exit_item=True,
+        exit_menu_call_back=main_exit_function,
     ).display()
 def menu_helper():
     # TODO config

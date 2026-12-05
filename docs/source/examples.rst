@@ -1,136 +1,66 @@
-Examples 
-====================
+Examples
+========
 
-Some examples to retrieve data 
-
-
-Basic usage:
+Long Daily Series (Automatic Pagination Past 1,000 Rows)
+--------------------------------------------------------
 
 .. code-block:: python
 
+    from evdspy import get_series
 
-    from evdspy import get_series , get_series_exp 
-    index = """
-    TP.DK.USD.A
-    TP.DK.EUR.A
-    TP.DK.CHF.A
-    TP.DK.GBP.A
-    TP.DK.JPY.A
+    usd = get_series("TP.DK.USD.A.YTL", start_date="2015-01-01", end_date="2025-12-31")
+    print(len(usd), usd["Tarih"].min(), usd["Tarih"].max())
 
-
-    """
-    df = get_series(index, start_date="01-01-2017", end_date="31-12-2017" )
-    print(df.head())
-
-
-
-Using multiple indexes and cache:
+Monthly YoY CPI Inflation + Monthly Average USD/TRY
+---------------------------------------------------
 
 .. code-block:: python
 
-    from evdspy import get_series , get_series_exp 
-    index = """
-    TP.DK.USD.A
-    TP.DK.EUR.A
-    TP.DK.CHF.A
-    TP.DK.GBP.A
-    TP.DK.JPY.A
+    from datetime import date
+    from evdspy import get_series
 
+    df = get_series(
+        ("TP.TUKFIY2025.GENEL", "TP.DK.USD.A.YTL"),
+        start_date=date(2020, 1, 1),
+        frequency="month",
+        formulas=("yoy", "level"),
+        aggregation=("last", "mean"),
+        basic=False,  # DatetimeIndex named 'Tarih'
+        cache=True,
+    )
+    print(df.tail())
 
-    """
-    result = get_series_exp(index, start_date="01-01-2017", end_date="31-12-2017" )
-    print(result.data)
-    print(result.metadata)
-
-cache True for eficient requests. Only checks request result for the current day. 
-
-.. code-block:: python
-
-    from evdspy import get_series , get_series_exp 
-    index = """
-    TP.DK.USD.A
-    TP.DK.EUR.A
-    TP.DK.CHF.A
-    TP.DK.GBP.A
-    TP.DK.JPY.A
-
-
-    """
-    result = get_series_exp(index, cache = True  , start_date="01-01-2017", end_date="31-12-2017" )
-    print(result.data)
-
-
+Live Series Discovery & Metadata
+--------------------------------
 
 .. code-block:: python
 
-    from evdspy import get_series , get_series_exp 
+    from evdspy import get_categories, get_datagroups, get_metadata, search_series
 
+    cats = get_categories()
+    usd_codes = search_series("USD", datagroup="bie_dkdovytl")
+    meta = get_metadata(("TP.TUKFIY2025.GENEL", "TP.DK.USD.A.YTL"))
+    fx_group = get_datagroups(datagroup="bie_dkdovytl")  # includes BIRIMI_EN unit
 
-
-    CPI = """
-    TP.FG.J0  # Consumer Price Index 
-    """
-
-    inf_exp_market_part = """
-
-    TP.ENFBEK.PKA12ENF # Annual inflation expectations of market participants (12-month ahead, %) 
-
-    """
-    inf_exp_real_sector = """
-
-    TP.ENFBEK.IYA12ENF # Annual inflation expectations of real sector (12-month ahead, %) 
-
-    """
-
-
-    for index  in [CPI, inf_exp_market_part, inf_exp_real_sector]:
-        res = get_series_exp(index , cache = True  , start_date = "01-01-2010" )
-        print(res.data)
-        print(res.metadata)
-
+Readable Labels & Excel Export (``get_series_exp``)
+---------------------------------------------------
 
 .. code-block:: python
-
 
     from evdspy import get_series_exp
 
-    reserves = """
-    TP.AB.TOPLAM # Central Bank Reserves 
-    """
+    res = get_series_exp("bie_enfbek", start_date="2020-01-01", cache=True)
+    readable_df = res.rename_columns(lang="eng")  # or lang="tr"
+    res.to_excel("inflation_expectations.xlsx")
 
-
-    result = get_series_exp(reserves, frequency="monthly", start_date="01-01-1994" , aggregation ="avg")
-    df = result.data
-    print(df.head())  
-    df.to_excel("data.xlsx") # only data 
-    result.to_excel("result.xlsx") # data and metadata sheets together 
-
+Reusable Client (``EvdsClient``)
+--------------------------------
 
 .. code-block:: python
 
+    from datetime import timedelta
+    from evdspy import EvdsClient
 
-    from evdspy import get_series_exp 
-    cpi_table = """
-    bie_tukfiy4  # CPI 
-    """
-    inf_exp_table = """
-    bie_enfbek   # inflation expectations 
-
-    """
-    reserves_table = """
-    bie_abres2   # reserves 
-
-    """
-
-    def clean_name(name : str ) : 
-        return name.replace("\n" , "" ).replace(" " , "") 
-
-
-    for index in [cpi_table, inf_exp_table, reserves_table]:
-        res = get_series_exp(index, cache=True, start_date="01-01-2010")
-        print(res.data)
-        print(res.metadata)
-        res.to_excel(clean_name(index) + ".xlsx")
-
-
-
+    with EvdsClient(cache=True, cache_ttl=timedelta(hours=6), timeout=20) as client:
+        cpi = client.get_series("TP.TUKFIY2025.GENEL", start_date="2020-01-01", frequency="month", formulas="yoy")
+        reserves = client.get_series("TP.AB.TOPLAM", start_date="2020-01-01")

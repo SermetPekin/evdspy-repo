@@ -319,8 +319,9 @@ def test_catalog_categories_datagroups_and_search(monkeypatch):
             return _FakeResponse(
                 200,
                 [
-                    {"CATEGORY_ID": "1", "TOPIC_TITLE_ENG": "Market Statistics", "TOPIC_TITLE_TR": "Piyasa Verileri"},
-                    {"CATEGORY_ID": "2", "TOPIC_TITLE_ENG": "Exchange Rates", "TOPIC_TITLE_TR": "Kurlar"},
+                    {"CATEGORY_ID": 10.0, "UST_CATEGORY_ID": -1, "TOPIC_TITLE_ENG": "Expectations", "TOPIC_TITLE_TR": "Beklentiler"},
+                    {"CATEGORY_ID": 1001.0, "UST_CATEGORY_ID": 10, "TOPIC_TITLE_ENG": "Market Statistics", "TOPIC_TITLE_TR": "Piyasa Verileri"},
+                    {"CATEGORY_ID": 1002.0, "UST_CATEGORY_ID": 10, "TOPIC_TITLE_ENG": "Exchange Rates", "TOPIC_TITLE_TR": "Kurlar"},
                 ],
             )
         if "/datagroups/mode=0" in url:
@@ -359,12 +360,15 @@ def test_catalog_categories_datagroups_and_search(monkeypatch):
     monkeypatch.setattr(requests, "get", fake_get)
 
     cats = get_categories(cache=False)
-    assert len(cats) == 2
-    assert list(cats["CATEGORY_ID"]) == ["1", "2"]
+    assert len(cats) == 3
 
-    # EVDS3 mode=0 filtered locally by CATEGORY_ID (int, float, or str all match 1002.0)
+    # EVDS3 mode=0 filtered locally by leaf CATEGORY_ID (int, float, or str all match 1002.0)
     dgs_cat = get_datagroups(category_id=1002, cache=False)
     assert list(dgs_cat["DATAGROUP_CODE"]) == ["bie_dkdovytl"]
+
+    # EVDS3 parent CATEGORY_ID (10) automatically expands descendant subcategories (1001, 1002)
+    dgs_parent = get_datagroups(category_id=10, cache=False)
+    assert set(dgs_parent["DATAGROUP_CODE"]) == {"bie_tukfiy2025", "bie_dkdovytl"}
 
     # EVDS3 mode=1 single datagroup lookup
     dg_single = get_datagroups(datagroup="bie_dkdovytl", cache=False)
@@ -484,3 +488,132 @@ def test_parent_dotenv_loading(monkeypatch, tmp_path):
 
     load_env()
     assert os.environ.get("EVDS_API_KEY") == "PARENT_DOTENV_KEY"
+
+
+@pytest.mark.parametrize(
+    "raw_date, freq, expected",
+    [
+        ("2024-03-17", "monthly", "01-03-2024"),
+        ("2024-05-15", "quarterly", "01-04-2024"),
+        ("2024-11-29", "quarter", "01-10-2024"),
+        ("2024-03-10", "semiannually", "01-01-2024"),
+        ("2024-09-20", "half-yearly", "01-07-2024"),
+        ("2024-06-05", "yearly", "01-01-2024"),
+        ("2024-06-05", "daily", "05-06-2024"),
+        ("2024-06-05", "weekly", "05-06-2024"),
+        ("2024-06-05", None, "05-06-2024"),
+    ],
+)
+def test_align_date_to_frequency_start(raw_date, freq, expected):
+    from evdspy.EVDSlocal.index_requests.get_series_indexes_utils import (
+        align_date_to_frequency_start,
+    )
+
+    assert align_date_to_frequency_start(raw_date, freq) == expected
+
+
+def test_get_series_align_start_date_and_warning(caplog):
+    # With align_start_date=True: snaps 2024-05-15 quarterly -> 01-04-2024
+    cfg = get_series(
+        "TP.DK.USD.A.YTL",
+        start_date="2024-05-15",
+        frequency="quarterly",
+        align_start_date=True,
+        debug=True,
+    )
+    assert cfg.start_date == "01-04-2024"
+
+    # With align_start_date=False: preserves 15-05-2024 and logs helpful warning
+    with caplog.at_level("WARNING", logger="evdspy.request"):
+        cfg_raw = get_series(
+            "TP.DK.USD.A.YTL",
+            start_date="2024-05-15",
+            frequency="quarterly",
+            align_start_date=False,
+            debug=True,
+        )
+    assert cfg_raw.start_date == "15-05-2024"
+    assert any("align_start_date=True" in rec.message for rec in caplog.records)
+
+
+def test_result_rename_columns_eng_tr_formula_and_duplicates():
+    from evdspy import Result
+
+    data = pd.DataFrame(
+        {
+            "Tarih": pd.to_datetime(["2024-01-01", "2024-02-01"]),
+            "TP.A": [1.0, 2.0],
+            "TP.B-3": [3.0, 4.0],
+            "TP.C": [5.0, 6.0],
+            "TP.D": [7.0, 8.0],
+        }
+    )
+    meta = pd.DataFrame(
+        {
+            "SERIE.CODE": ["TP.A", "TP.B", "TP.C", "TP.D"],
+            "SERIE.NAME.ENG": ["USD Rate", "CPI Index", "Shared Name", "Shared Name"],
+            "SERIE.NAME": ["Dolar Kuru", "TÜFE Endeksi", "Ortak Ad", "Ortak Ad"],
+        }
+    )
+    res = Result(data=data, metadata=meta, write=lambda fn: None)
+
+    eng = res.rename_columns(lang="eng")
+    assert list(eng.columns) == [
+        "Tarih",
+        "USD Rate",
+        "CPI Index (-3)",
+        "Shared Name [TP.C]",
+        "Shared Name [TP.D]",
+    ]
+    # Original unchanged when inplace=False
+    assert list(res.data.columns) == ["Tarih", "TP.A", "TP.B-3", "TP.C", "TP.D"]
+
+    tr = res.rename_columns(lang="tr", inplace=True)
+    assert list(res.data.columns) == [
+        "Tarih",
+        "Dolar Kuru",
+        "TÜFE Endeksi (-3)",
+        "Ortak Ad [TP.C]",
+        "Ortak Ad [TP.D]",
+    ]
+    assert tr is res.data
+
+    with pytest.raises(ValueError):
+        res.rename_columns(lang="de")
+
+
+def test_menu_maker_loop_error_handling_and_clean_exit(monkeypatch):
+    from evdspy.EVDSlocal.config.config import config as evds_config
+    from evdspy.EVDSlocal.console.menu import MenuItem, MenuMaker
+
+    monkeypatch.setattr(evds_config, "current_mode_is_test", False)
+
+    ran = []
+
+    def ok_action():
+        ran.append("ok")
+
+    def failing_action():
+        ran.append("fail")
+        raise RuntimeError("transient error")
+
+    # Sequence: invalid choice -> ok action -> failing action (caught!) -> 'q' to exit
+    inputs = iter(["99", "1", "2", "q"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+
+    maker = MenuMaker(
+        menu_items=[
+            MenuItem(ok_action, "Action 1", "Runs cleanly"),
+            MenuItem(failing_action, "Action 2", "Raises error"),
+        ]
+    )
+    maker.display()
+    assert ran == ["ok", "fail"]
+    assert maker.exit_ is True
+
+
+def test_menu_display_builds_evds3_menu_cleanly(monkeypatch):
+    from evdspy import menu
+
+    # Under pytest, config.current_mode_is_test is True so menu() renders the table and returns cleanly
+    menu()

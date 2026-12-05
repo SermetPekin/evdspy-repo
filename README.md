@@ -1,9 +1,7 @@
-[![Python package](https://github.com/SermetPekin/evdspy-repo/actions/workflows/python-package.yml/badge.svg?1)](https://github.com/SermetPekin/evdspy-repo/actions/workflows/python-package.yml?1)
+[![CI](https://github.com/SermetPekin/evdspy-repo/actions/workflows/ci.yml/badge.svg)](https://github.com/SermetPekin/evdspy-repo/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/evdspy)](https://img.shields.io/pypi/v/evdspy)
 [![Supported Python Versions](https://img.shields.io/pypi/pyversions/evdspy)](https://pypi.org/project/evdspy/)
 [![Downloads](https://static.pepy.tech/badge/evdspy)](https://pepy.tech/project/evdspy)
-[![Pypi Ubuntu Server](https://github.com/SermetPekin/evdspy-repo/actions/workflows/pypi.yml/badge.svg?2)](https://github.com/SermetPekin/evdspy-repo/actions/workflows/pypi.yml?2)
-[![Pypi Windows Server](https://github.com/SermetPekin/evdspy-repo/actions/workflows/pypi_win.yml/badge.svg?1)](https://github.com/SermetPekin/evdspy-repo/actions/workflows/pypi_win.yml?1)
 
 # evdspy
 
@@ -129,8 +127,9 @@ print(meta[["SERIE.CODE", "SERIE.NAME.ENG", "START.DATE", "END.DATE", "FREQUENCY
 from evdspy import get_series_exp
 
 res = get_series_exp("bie_enfbek", start_date="2020-01-01", cache=True)
-print(res.data.head())       # observations DataFrame
-print(res.metadata.head())   # series metadata DataFrame
+print(res.data.head())                    # observations DataFrame
+print(res.metadata.head())                # series metadata DataFrame
+readable = res.rename_columns(lang="eng") # or lang="tr" for Turkish names
 res.to_excel("inflation_expectations.xlsx")  # writes 'main_data' and 'metadata' sheets
 ```
 
@@ -166,6 +165,7 @@ with EvdsClient(cache=True, cache_ttl=timedelta(hours=6), timeout=20, retries=3)
 | `aggregation` | `None` | `avg`/`mean`, `min`, `max`, `first`/`start`, `last`/`end`, `sum`/`total` |
 | `paginate` | `True` | Automatically pages backwards past EVDS's 1,000-row limit |
 | `parse_dates` | `True` | Parses `Tarih` to period-start `pd.Timestamp`s (`False` keeps raw EVDS strings) |
+| `align_start_date` | `False` | If `True`, snaps `start_date` to the first day of monthly/quarterly/semiannual/annual periods so EVDS3 never silently drops the first period |
 | `basic` | `True` | `True` returns `Tarih` as a column; `False` returns a `DatetimeIndex` named `Tarih` |
 | `cache` / `cache_ttl` | `False` / `"daily"` | JSON cache under `~/.cache/evdspy/json`; TTL accepts `"daily"`, `"hourly"`, `"nocache"`, seconds, or `timedelta` |
 | `timeout` / `retries` | `30.0` / `3` | Request timeout (seconds) and retry count with backoff on `429`/`502`/`503`/`504`/timeouts |
@@ -228,6 +228,25 @@ https_proxy=http://proxy.example.com:80
 ```
 
 Or per call: `get_series("TP.DK.USD.A.YTL", proxy="http://proxy.example.com:80")` / `no_proxy=True`.
+
+---
+
+## Interactive Terminal Menu (`evdspy menu`)
+
+Explore EVDS3 categories, search series codes, preview/export data to Excel, and check your API key or cache directly from the terminal:
+
+```bash
+evdspy menu
+```
+
+Or from Python:
+
+```python
+from evdspy import menu
+menu()
+```
+
+Menu actions include **Search series**, **Browse categories** (supports parent categories like `10` or `25`), **Fetch series** (with optional `.xlsx` export), **API key status** (obscured), **Save API key to `.env`**, and **Clear cache**. Type `q` or press `Ctrl+C` to exit.
 
 ---
 

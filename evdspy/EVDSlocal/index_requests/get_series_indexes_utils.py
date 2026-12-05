@@ -147,6 +147,35 @@ def parse_evds_dates(values: Any, name: Optional[str] = "Tarih") -> pd.DatetimeI
     return pd.DatetimeIndex([parse_evds_date(v) for v in values], name=name)
 
 
+def align_date_to_frequency_start(
+    value: DateLike, frequency: Union[str, int, None]
+) -> str:
+    """Snap a date to the first day of its EVDS period for low-frequency queries.
+
+    EVDS3 silently drops the first period when ``startDate`` is not the first
+    day of the requested frequency (e.g. ``02-01-2024`` with ``annually`` drops
+    all of 2024). This snaps ``monthly``, ``quarterly``, ``semiannually``, and
+    ``annually`` dates to their period start; higher frequencies stay unchanged.
+    """
+    dmy = normalize_date(value)
+    canonical = normalize_frequency(frequency)
+    if canonical not in ("monthly", "quarterly", "semiannually", "annually"):
+        return dmy
+
+    dt = datetime.strptime(dmy, "%d-%m-%Y").date()
+    if canonical == "monthly":
+        aligned = date(dt.year, dt.month, 1)
+    elif canonical == "quarterly":
+        q_start_month = ((dt.month - 1) // 3) * 3 + 1
+        aligned = date(dt.year, q_start_month, 1)
+    elif canonical == "semiannually":
+        h_start_month = 1 if dt.month <= 6 else 7
+        aligned = date(dt.year, h_start_month, 1)
+    else:  # annually
+        aligned = date(dt.year, 1, 1)
+    return aligned.strftime("%d-%m-%Y")
+
+
 def default_start_date_fnc():
     return check_env("START_DATE", "01-01-2000")
 

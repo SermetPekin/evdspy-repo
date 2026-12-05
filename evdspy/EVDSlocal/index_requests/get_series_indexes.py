@@ -1,4 +1,5 @@
 from datetime import datetime
+import logging
 from typing import Any, Literal, Optional, Sequence, Union
 
 import pandas as pd
@@ -6,9 +7,11 @@ import requests
 
 from evdspy.EVDSlocal.index_requests.get_series_indexes_utils import (
     DateLike,
+    align_date_to_frequency_start,
     default_end_date_fnc,
     default_start_date_fnc,
     normalize_date,
+    normalize_frequency,
     parse_evds_dates,
 )
 from evdspy.EVDSlocal.index_requests.user_requests.Request_config import RequestConfig
@@ -19,6 +22,8 @@ from evdspy.EVDSlocal.requests_.real_requests import (
     DEFAULT_RETRIES,
     DEFAULT_TIMEOUT,
 )
+
+logger = logging.getLogger("evdspy.request")
 
 # EVDS silently truncates long daily/weekly ranges to the latest 1,000 rows.
 EVDS_PAGE_LIMIT = 1000
@@ -110,6 +115,7 @@ def get_series(
     basic: bool = True,
     paginate: bool = True,
     parse_dates: bool = True,
+    align_start_date: bool = False,
     timeout: Optional[float] = DEFAULT_TIMEOUT,
     retries: int = DEFAULT_RETRIES,
     backoff_factor: float = DEFAULT_BACKOFF_FACTOR,
@@ -169,6 +175,20 @@ def get_series(
     resolved_end = normalize_date(
         default_end_date_fnc() if end_date is None else end_date
     )
+
+    canonical_freq = normalize_frequency(frequency)
+    aligned_start = align_date_to_frequency_start(resolved_start, canonical_freq)
+    if aligned_start != resolved_start:
+        if align_start_date:
+            resolved_start = aligned_start
+        else:
+            logger.warning(
+                "start_date=%s is not the first day of a %s period (expected %s); "
+                "EVDS3 silently drops partial leading periods. Pass align_start_date=True to snap automatically.",
+                resolved_start,
+                canonical_freq,
+                aligned_start,
+            )
 
     first_page = get_series_internal(
         index=index,

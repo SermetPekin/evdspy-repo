@@ -13,10 +13,8 @@ Welcome to evdspy's documentation!
    client
    exceptions
    clear_cache
-   save
    proxy
    menu
-   setup
    examples
 
 Indices and tables

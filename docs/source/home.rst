@@ -1,8 +1,8 @@
 Introduction
 ============
 
-.. image:: https://github.com/SermetPekin/evdspy-repo/actions/workflows/python-package.yml/badge.svg
-    :target: https://github.com/SermetPekin/evdspy-repo/actions/workflows/python-package.yml
+.. image:: https://github.com/SermetPekin/evdspy-repo/actions/workflows/ci.yml/badge.svg
+    :target: https://github.com/SermetPekin/evdspy-repo/actions/workflows/ci.yml
 .. image:: https://img.shields.io/pypi/v/evdspy
     :target: https://pypi.org/project/evdspy/
 .. image:: https://img.shields.io/pypi/pyversions/evdspy

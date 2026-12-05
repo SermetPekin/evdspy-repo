@@ -38,6 +38,10 @@ parse_dates : bool, default True
     Parses ``Tarih`` into period-start ``pd.Timestamp`` values across all frequencies and aggregations.
     Pass ``False`` to keep raw EVDS date strings.
 
+align_start_date : bool, default False
+    If ``True``, snaps ``start_date`` to the first day of ``monthly``, ``quarterly``, ``semiannually``,
+    or ``annually`` periods so EVDS3 never silently drops a partial leading period.
+
 basic : bool, default True
     If ``True``, returns ``Tarih`` as a regular column. If ``False``, returns a ``DatetimeIndex`` named ``Tarih``.
 

@@ -1,62 +1,36 @@
-Api Key Configuration
-==========================
+API Key Configuration
+=====================
 
-You can configure api_key and proxies for your application by defining them in a `.env` file. The script will load your proxies from this file if it is available.
+Get a free API key from your `CBRT EVDS3 Profile <https://evds3.tcmb.gov.tr/login>`_ (*Profile → Copy API Key*).
 
-Creating a `.env` File
-==========================
+``evdspy`` resolves your API key lazily at request time in this order:
 
-Create a `.env` file in the root directory of your project and define your proxies as shown below:
+1. Explicit ``api_key=...`` passed to ``get_series(...)`` / ``EvdsClient(...)``.
+2. The ``EVDS_API_KEY`` environment variable (can be set or loaded via ``load_dotenv()`` before or after importing ``evdspy``).
+3. A local ``.env`` file (auto-discovered from the current directory or nearest parent directory).
 
+Using a ``.env`` File (Recommended)
+-----------------------------------
 
-.. code-block:: bash 
-
-    # Example .env file content
-    EVDS_API_KEY=AxByCzDsFoGmHeIgJaKrLbMaNgOe
-
-
-If you run your code behind proxy you may set your proxy addres in .env file 
-
-.. code-block:: bash 
-
-    # Example .env file content
-    EVDS_API_KEY=AxByCzDsFoGmHeIgJaKrLbMaNgOe
-    
-    http_proxy=http://proxy.example.com:80
-    https_proxy=http://proxy.example.com:80
-    
-
-Replace `http://proxy.example.com:80` with the actual URL and port of your proxy server.
-
-Setting Environment Variables
-=============
-
-Windows
-----------
-
-To set environment variables on Windows, you can use the `setx` command in the Command Prompt:
-
-.. code-block:: bash
-  
-    set EVDS_API_KEY=AxByCzDsFoGmHeIgJaKrLbMaNgOe
-    set http_proxy=http://proxy.example.com:80  
-    set https_proxy=http://proxy.example.com:80
-
-
-Linux and macOS
-------------------
-To set environment variables on Linux or macOS, you can use the `export` command in the terminal:
+Create a ``.env`` file in your project root (and ensure ``.env`` is in ``.gitignore``):
 
 .. code-block:: bash
 
-    export EVDS_API_KEY="AxByCzDsFoGmHeIgJaKrLbMaNgOe"
-    export http_proxy="http://proxy.example.com:80"
-    export https_proxy="http://proxy.example.com:80"
+    EVDS_API_KEY=YOUR_API_KEY
 
-You can add these lines to your shell configuration file (e.g., `.bashrc`, `.bash_profile`, `.zshrc`) to make them persistent.
+You can also run ``evdspy save`` (or ``from evdspy import save; save("YOUR_API_KEY")``) to write ``EVDS_API_KEY`` into ``./.env``.
 
-Notes
-----------
+Setting an Environment Variable
+-------------------------------
 
-- Replace `http://proxy.example.com:80` with the actual URL and port of your proxy server.
-- For the API key and proxy settings to take effect, you might need to restart your terminal or Command Prompt session.
+**Linux / macOS**
+
+.. code-block:: bash
+
+    export EVDS_API_KEY="YOUR_API_KEY"
+
+**Windows (PowerShell)**
+
+.. code-block:: powershell
+
+    $env:EVDS_API_KEY = "YOUR_API_KEY"

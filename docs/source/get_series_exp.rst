@@ -22,6 +22,7 @@ Example
     )
     print(res.data.head())
     print(res.metadata[["SERIE.CODE", "SERIE.NAME.ENG", "START.DATE", "END.DATE"]])
+    readable = res.rename_columns(lang="eng")  # or lang="tr" for Turkish names
     res.to_excel("macro_report.xlsx")  # 2 sheets: main_data and metadata
 
 .. note::
