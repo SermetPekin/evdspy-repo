@@ -432,7 +432,7 @@ def test_evds_client_shares_session_and_applies_defaults():
 
 
 def test_lazy_imports_and_v230_exports():
-    assert __version__ == "2.3.0"
+    assert isinstance(__version__, str) and __version__.startswith("2.3.")
     for sym in ("EvdsClient", "get_categories", "get_datagroups", "search_datagroups", "search_series"):
         assert sym in evdspy.__all__
         assert hasattr(evdspy, sym)
@@ -440,13 +440,15 @@ def test_lazy_imports_and_v230_exports():
     with pytest.raises(AttributeError):
         getattr(evdspy, "definitely_not_an_evdspy_attr")
 
-    # Verify fresh `from evdspy import get_series` does NOT eagerly import load_commands_
+    # Verify fresh `from evdspy import get_series` works WITHOUT pytest installed
+    # and does NOT eagerly import load_commands_.
     proc = subprocess.run(
         [
             sys.executable,
             "-c",
             (
-                "import sys; from evdspy import get_series, EvdsClient; "
+                "import sys; sys.modules['pytest'] = None; "
+                "from evdspy import get_series, get_series_exp, EvdsClient; "
                 "assert 'evdspy.EVDSlocal.initial.load_commands_' not in sys.modules; "
                 "import evdspy; assert callable(evdspy.menu)"
             ),

@@ -10,8 +10,8 @@ from ..config.apikey_class import ApikeyClass
 EVDS_API_KEY_ENV_NAME = "EVDS_API_KEY"
 try:
     import pytest
-except Exception:
-    pass
+except ImportError:
+    pytest = None
 
 
 def get_api_key():
@@ -35,13 +35,20 @@ def gth_testing():
 
 reason_gth = "passing when github Actions "
 
-skip_if_gthub = pytest.mark.skipif(
-    gth_testing, reason=reason_gth
-)
+if pytest is not None:
+    skip_if_gthub = pytest.mark.skipif(
+        gth_testing, reason=reason_gth
+    )
 
-skip_if_not_keyvalid = pytest.mark.skipif(
-    key_valid(), reason='No Api key Valid provided'
-)
+    skip_if_not_keyvalid = pytest.mark.skipif(
+        key_valid(), reason='No Api key Valid provided'
+    )
+else:
+    def _noop_decorator(fn):
+        return fn
+
+    skip_if_gthub = _noop_decorator
+    skip_if_not_keyvalid = _noop_decorator
 
 
 def get_api_env_key_name():
