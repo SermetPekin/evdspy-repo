@@ -7,9 +7,17 @@ exports, .env loading in fresh directories, or unwanted APIKEY_FOLDER creation).
 
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
-import tomllib
+
+try:
+    import tomllib  # Python 3.11+
+except ModuleNotFoundError:
+    try:
+        import tomli as tomllib  # type: ignore[no-redef]
+    except ModuleNotFoundError:
+        tomllib = None  # type: ignore[assignment]
 
 import pytest
 
@@ -144,17 +152,28 @@ def test_save_writes_dotenv_and_never_creates_apikey_folder(monkeypatch, tmp_pat
 
 def test_pyproject_version_and_dependency_hygiene():
     """Verify pyproject.toml matches __version__ and keeps test tools out of runtime deps."""
-    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    poetry = pyproject["tool"]["poetry"]
+    raw = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
-    assert poetry["version"] == __version__ == evdspy.__version__ == config.version
+    if tomllib is not None:
+        pyproject = tomllib.loads(raw)
+        poetry = pyproject["tool"]["poetry"]
+        assert poetry["version"] == __version__ == evdspy.__version__ == config.version
 
-    runtime_deps = poetry["dependencies"]
-    assert "pytest" not in runtime_deps, "pytest must be a dev dependency, not a runtime dependency"
-    assert "3.10" in runtime_deps["python"]
-    assert "dev-dependencies" not in poetry, "Use Poetry 2.x [tool.poetry.group.dev.dependencies]"
-    assert "pytest" in poetry["group"]["dev"]["dependencies"]
-    assert "Programming Language :: Python :: 3.9" not in poetry["classifiers"]
+        runtime_deps = poetry["dependencies"]
+        assert "pytest" not in runtime_deps, "pytest must be a dev dependency, not a runtime dependency"
+        assert "3.10" in runtime_deps["python"]
+        assert "dev-dependencies" not in poetry, "Use Poetry 2.x [tool.poetry.group.dev.dependencies]"
+        assert "pytest" in poetry["group"]["dev"]["dependencies"]
+        assert "Programming Language :: Python :: 3.9" not in poetry["classifiers"]
+    else:
+        # Python 3.10 fallback when neither tomllib nor tomli is installed
+        m = re.search(r'^version\s*=\s*"([^"]+)"', raw, re.MULTILINE)
+        assert m and m.group(1) == __version__ == evdspy.__version__ == config.version
+        assert "[tool.poetry.dev-dependencies]" not in raw
+        assert "[tool.poetry.group.dev.dependencies]" in raw
+        assert "Programming Language :: Python :: 3.9" not in raw
+        deps_section = raw.split("[tool.poetry.dependencies]", 1)[1].split("[tool.poetry.", 1)[0]
+        assert "\npytest" not in deps_section
 
 
 def test_cli_help_runs_cleanly_without_pytest(tmp_path):
