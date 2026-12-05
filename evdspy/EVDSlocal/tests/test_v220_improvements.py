@@ -571,9 +571,9 @@ def test_no_pandas_warnings_during_processing(monkeypatch):
 
 
 def test_package_version_and_clean_exports():
-    assert __version__ == "2.2.0"
-    assert evdspy.__version__ == "2.2.0"
-    assert config.version == "2.2.0"
+    assert isinstance(__version__, str) and len(__version__.split(".")) == 3
+    assert evdspy.__version__ == __version__
+    assert config.version == __version__
 
     assert hasattr(evdspy, "__all__")
     for name in (
