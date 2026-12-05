@@ -58,9 +58,8 @@ get():
         get()
 save("MyApiKey" ):
 -------------
-    # saves your api key to use while requesting data from the server.\
-    # creates an APIKEY_FOLDER and saves some hash function of your api key for security.
-    # If you are on a public computer we suggest you delete this folder when you are done requesting data.
+    # saves EVDS_API_KEY to your local .env file and sets it for the current session.
+    # Make sure .env is listed in .gitignore so your key is never committed.
     save("MyApiKey")
 save():
 -------------
@@ -112,7 +111,7 @@ def welcome_message():
         creates options on the current folder
     $ evdspy save
     --------------
-        asks for your api key to save a file in your environment named `APIKEY_FOLDER`
+        prompts for your EVDS API key and saves EVDS_API_KEY to your local .env file
     $ evdspy get
     --------------
         makes request from EVDS API and creates excel files regarding information on your series file

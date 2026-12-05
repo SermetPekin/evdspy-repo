@@ -122,8 +122,21 @@ def get_categories(
     return _records_to_df(payload, "EVDS returned no categories.")
 
 
+def _normalize_cat_id(value: Any) -> str:
+    """Normalize EVDS3 CATEGORY_ID values like 1001, 1001.0, or '1001.0' to '1001'."""
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    text = str(value).strip()
+    if text.endswith(".0") and text[:-2].lstrip("-").isdigit():
+        return text[:-2]
+    return text
+
+
 def get_datagroups(
-    category_id: Optional[Union[int, str]] = None,
+    category_id: Optional[Union[int, float, str]] = None,
+    datagroup: Optional[str] = None,
     cache: bool = True,
     proxy: Optional[str] = None,
     proxies: Optional[dict[str, str]] = None,
@@ -135,18 +148,26 @@ def get_datagroups(
     cache_ttl: CacheTTL = "daily",
     session: Optional[requests.Session] = None,
 ) -> pd.DataFrame:
-    """Return EVDS datagroups as a pandas DataFrame.
+    """Return EVDS3 datagroups as a pandas DataFrame.
+
+    Follows the official EVDS3 ``datagroups`` endpoint (``mode=0`` for all
+    datagroups, ``mode=1&code=<code>`` for a single datagroup). When
+    ``category_id`` is provided, fetches ``mode=0`` and filters locally by
+    ``CATEGORY_ID`` (since EVDS3 removed ``mode=2``).
 
     Parameters
     ----------
-    category_id : int or str, optional
-        If omitted, fetches all datagroups across every category (``mode=0``).
-        If given, fetches datagroups belonging to that category (``mode=2``).
+    category_id : int, float, or str, optional
+        Filter datagroups belonging to this EVDS3 ``CATEGORY_ID`` (e.g. ``1001``).
+    datagroup : str, optional
+        Fetch metadata for a single datagroup code via ``mode=1`` (e.g. ``'bie_yssk'``).
     """
-    if category_id is None:
-        url = f"{EVDS_BASE_URL}/datagroups/mode=0&type=json"
+    if datagroup is not None:
+        code = str(datagroup).strip()
+        url = f"{EVDS_BASE_URL}/datagroups/mode=1&code={code}&type=json"
     else:
-        url = f"{EVDS_BASE_URL}/datagroups/mode=2&code={category_id}&type=json"
+        url = f"{EVDS_BASE_URL}/datagroups/mode=0&type=json"
+
     payload = _fetch_catalog_json(
         url,
         cache=cache,
@@ -160,9 +181,22 @@ def get_datagroups(
         cache_ttl=cache_ttl,
         session=session,
     )
-    return _records_to_df(
-        payload, f"EVDS returned no datagroups for category_id={category_id!r}."
+    df = _records_to_df(
+        payload,
+        f"EVDS returned no datagroups for datagroup={datagroup!r}, category_id={category_id!r}.",
     )
+
+    if category_id is not None and datagroup is None:
+        target = _normalize_cat_id(category_id)
+        if "CATEGORY_ID" in df.columns:
+            mask = df["CATEGORY_ID"].map(_normalize_cat_id) == target
+            df = df.loc[mask].reset_index(drop=True)
+        if df.empty:
+            raise EvdsEmptyDataError(
+                f"EVDS returned no datagroups for category_id={category_id!r}."
+            )
+
+    return df
 
 
 def search_datagroups(

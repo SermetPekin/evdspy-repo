@@ -173,7 +173,7 @@ class ApikeyClass(object):
         raise "set api not implemented"
 
     def get_stored_api_key(cls):
-        """Return a stored (runtime/file/options) API key without env or test fallbacks."""
+        """Return an in-memory stored (runtime/options) API key without env or test fallbacks."""
         keys = [
             cls.instance.APIKEYDict.runtime_apikey,
             cls.instance.APIKEYDict.from_file_apikey,

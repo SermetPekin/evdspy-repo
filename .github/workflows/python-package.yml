@@ -1,6 +1,3 @@
-# This workflow will install Python dependencies, run tests and lint with a variety of Python versions
-# For more information see: https://help.github.com/actions/language-and-framework-guides/using-python-with-github-actions
-
 name: Python package
 
 on:
@@ -11,18 +8,12 @@ on:
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
-      
     strategy:
       fail-fast: false
       matrix:
-
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
 
-    env:
-      EVDS_API_KEY : ${{ secrets.EVDS_API_KEY }}  
-      
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python ${{ matrix.python-version }}
@@ -34,21 +25,15 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install flake8 pytest
           python -m pip install .
-
       - name: Lint with flake8
         run: |
-          # stop the build if there are Python syntax errors or undefined names
-          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-          # exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
-          flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
-      - name: Test with pytest
+          flake8 evdspy --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 evdspy --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+      - name: Test offline suite
         run: |
-          # pytest -v -s -cov
-          python -c "import evdspy"
-          python -c "import sys; print(sys.executable)"
-      - name: test dt 
-        run: |
-          #python ./evdspy_tes_t.py 
-          python --version
-
-          
+          pytest -v -m "not live" \
+            evdspy/EVDSlocal/tests/test_frequency.py \
+            evdspy/EVDSlocal/tests/test_v220_improvements.py \
+            evdspy/EVDSlocal/tests/test_multifreq_edge_cases.py \
+            evdspy/EVDSlocal/tests/test_v230_features.py \
+            evdspy/EVDSlocal/tests/test_packaging_and_runtime.py

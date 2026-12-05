@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 import json
+import os
 import subprocess
 import sys
 import time
@@ -53,6 +54,11 @@ class _FakeResponse(requests.Response):
 
 def _setup_auth(monkeypatch, key: str = "V230_TEST_API_KEY"):
     monkeypatch.delenv("EVDS_API_KEY", raising=False)
+    monkeypatch.setattr("evdspy.EVDSlocal.config.dotenv.load_env", lambda verbose=False: None)
+    monkeypatch.setattr(
+        "evdspy.EVDSlocal.initial_setup.api_key_save.get_api_key_from_file_improved",
+        lambda: False,
+    )
     ak = ApikeyClass()
     monkeypatch.setattr(ak.APIKEYDict.runtime_apikey, "value", False)
     monkeypatch.setattr(ak.APIKEYDict.from_file_apikey, "value", False)
@@ -321,15 +327,15 @@ def test_catalog_categories_datagroups_and_search(monkeypatch):
             return _FakeResponse(
                 200,
                 [
-                    {"DATAGROUP_CODE": "bie_tukfiy2025", "CATEGORY_ID": "1", "DATAGROUP_NAME_ENG": "Consumer Price Index (2025=100)", "DATAGROUP_NAME": "TÜFE"},
-                    {"DATAGROUP_CODE": "bie_dkdovytl", "CATEGORY_ID": "2", "DATAGROUP_NAME_ENG": "Exchange Rates (TRY)", "DATAGROUP_NAME": "Döviz Kurları"},
+                    {"DATAGROUP_CODE": "bie_tukfiy2025", "CATEGORY_ID": 1001.0, "DATAGROUP_NAME_ENG": "Consumer Price Index (2025=100)", "DATAGROUP_NAME": "TÜFE"},
+                    {"DATAGROUP_CODE": "bie_dkdovytl", "CATEGORY_ID": 1002.0, "DATAGROUP_NAME_ENG": "Exchange Rates (TRY)", "DATAGROUP_NAME": "Döviz Kurları"},
                 ],
             )
-        if "/datagroups/mode=2&code=2" in url:
+        if "/datagroups/mode=1&code=bie_dkdovytl" in url:
             return _FakeResponse(
                 200,
                 [
-                    {"DATAGROUP_CODE": "bie_dkdovytl", "CATEGORY_ID": "2", "DATAGROUP_NAME_ENG": "Exchange Rates (TRY)", "DATAGROUP_NAME": "Döviz Kurları"},
+                    {"DATAGROUP_CODE": "bie_dkdovytl", "CATEGORY_ID": 1002.0, "DATAGROUP_NAME_ENG": "Exchange Rates (TRY)", "BIRIMI_EN": "TRY"},
                 ],
             )
         if "/serieList/type=json&code=bie_tukfiy2025" in url:
@@ -356,8 +362,14 @@ def test_catalog_categories_datagroups_and_search(monkeypatch):
     assert len(cats) == 2
     assert list(cats["CATEGORY_ID"]) == ["1", "2"]
 
-    dgs_cat2 = get_datagroups(category_id=2, cache=False)
-    assert list(dgs_cat2["DATAGROUP_CODE"]) == ["bie_dkdovytl"]
+    # EVDS3 mode=0 filtered locally by CATEGORY_ID (int, float, or str all match 1002.0)
+    dgs_cat = get_datagroups(category_id=1002, cache=False)
+    assert list(dgs_cat["DATAGROUP_CODE"]) == ["bie_dkdovytl"]
+
+    # EVDS3 mode=1 single datagroup lookup
+    dg_single = get_datagroups(datagroup="bie_dkdovytl", cache=False)
+    assert list(dg_single["DATAGROUP_CODE"]) == ["bie_dkdovytl"]
+    assert dg_single["BIRIMI_EN"].iloc[0] == "TRY"
 
     matched_dg = search_datagroups("consumer price", cache=False)
     assert list(matched_dg["DATAGROUP_CODE"]) == ["bie_tukfiy2025"]
@@ -458,3 +470,17 @@ def test_lazy_imports_and_v230_exports():
         check=False,
     )
     assert proc.returncode == 0, f"stderr: {proc.stderr}"
+
+
+def test_parent_dotenv_loading(monkeypatch, tmp_path):
+    """Verify parent `.env` discovery works from a nested subdirectory."""
+    (tmp_path / ".env").write_text("EVDS_API_KEY=PARENT_DOTENV_KEY\n", encoding="utf-8")
+    subdir = tmp_path / "sub" / "nested"
+    subdir.mkdir(parents=True)
+    monkeypatch.chdir(subdir)
+    monkeypatch.delenv("EVDS_API_KEY", raising=False)
+
+    from evdspy.EVDSlocal.config.dotenv import load_env
+
+    load_env()
+    assert os.environ.get("EVDS_API_KEY") == "PARENT_DOTENV_KEY"

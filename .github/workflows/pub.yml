@@ -3,31 +3,46 @@ name: Publish Python 🐍 distribution 📦 to PyPI
 on:
   push:
     tags:
-      - 'v*'   
+      - 'v*'
 
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
     steps:
-      
       - uses: actions/checkout@v4
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - name: Install build tools
-        run: pip install build twine
-      - name: Install test dependencies
-        run: |
-          pip install pytest
-          pip install .[test] || pip install .
+          python-version: '3.12'
+      - name: Install build and publish tools
+        run: pip install --upgrade pip build twine
       - name: Build package
         run: python -m build
-      - name: Run tests
+      - name: Verify wheel in clean venv WITHOUT pytest installed
+        run: |
+          python -m venv /tmp/clean-smoke-venv
+          /tmp/clean-smoke-venv/bin/pip install --upgrade pip
+          /tmp/clean-smoke-venv/bin/pip install dist/*.whl
+          /tmp/clean-smoke-venv/bin/python -c "import evdspy; from evdspy import get_series, get_series_exp, get_metadata, EvdsClient, search_series; assert get_series('TP.DK.USD.A.YTL', start_date='2024-01-01', frequency='month', debug=True).frequency == 'monthly'; print('Clean runtime OK:', evdspy.__version__)"
+          /tmp/clean-smoke-venv/bin/evdspy help
+      - name: Run offline unit & packaging tests
+        run: |
+          pip install pytest
+          pip install dist/*.whl
+          pytest -v -m "not live" \
+            evdspy/EVDSlocal/tests/test_frequency.py \
+            evdspy/EVDSlocal/tests/test_v220_improvements.py \
+            evdspy/EVDSlocal/tests/test_multifreq_edge_cases.py \
+            evdspy/EVDSlocal/tests/test_v230_features.py \
+            evdspy/EVDSlocal/tests/test_packaging_and_runtime.py
+      - name: Run live EVDS integration tests
+        if: env.EVDS_API_KEY != ''
         env:
-          EVDS_API_KEY : ${{ secrets.EVDS_API_KEY }}  
-        run: pytest
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+        run: pytest -v -m live evdspy/EVDSlocal/tests/test_live_evds.py
+      - name: Check distribution metadata with twine
+        run: twine check dist/*
       - name: Publish to PyPI
         env:
           TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
-        run: twine upload --username __token__ --password $TWINE_PASSWORD dist/*
+        run: twine upload --username __token__ --password "$TWINE_PASSWORD" dist/*

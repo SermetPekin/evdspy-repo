@@ -159,12 +159,17 @@ class EvdsClient:
         return _get_categories(**params)
 
     def get_datagroups(
-        self, category_id: Optional[Union[int, str]] = None, **kwargs: Any
+        self,
+        category_id: Optional[Union[int, float, str]] = None,
+        datagroup: Optional[str] = None,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         params = self._transport_defaults(kwargs)
         if "cache" not in kwargs:
             params["cache"] = True
-        return _get_datagroups(category_id=category_id, **params)
+        return _get_datagroups(
+            category_id=category_id, datagroup=datagroup, **params
+        )
 
     def search_datagroups(
         self,

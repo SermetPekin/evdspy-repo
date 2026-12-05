@@ -218,10 +218,12 @@ df = get_series(("TP.DK.USD.A.YTL", "TP.DK.EUR.A.YTL"),
 
 **Inspect series metadata without downloading observations**
 ```python
-from evdspy import get_metadata
+from evdspy import get_metadata, get_datagroups
 
 meta = get_metadata(("TP.TUKFIY2025.GENEL", "TP.DK.USD.A.YTL"))
-print(meta[["SERIE.CODE", "START.DATE", "END.DATE", "UNIT", "FREQUENCY.STR"]])
+print(meta[["SERIE.CODE", "SERIE.NAME.ENG", "START.DATE", "END.DATE", "FREQUENCY.STR"]])
+# Datagroup-level metadata (including unit BIRIMI_EN) via EVDS3 mode=1:
+dg = get_datagroups(datagroup="bie_dkdovytl")
 ```
 
 **Data + metadata for several tables**

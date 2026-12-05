@@ -52,6 +52,11 @@ class _FakeResponse(requests.Response):
 def _clear_stored_keys(monkeypatch):
     """Ensure ApikeyClass has no leftover runtime/file keys and test fallback is disabled."""
     monkeypatch.delenv("EVDS_API_KEY", raising=False)
+    monkeypatch.setattr("evdspy.EVDSlocal.config.dotenv.load_env", lambda verbose=False: None)
+    monkeypatch.setattr(
+        "evdspy.EVDSlocal.initial_setup.api_key_save.get_api_key_from_file_improved",
+        lambda: False,
+    )
     ak = ApikeyClass()
     monkeypatch.setattr(ak.APIKEYDict.runtime_apikey, "value", False)
     monkeypatch.setattr(ak.APIKEYDict.from_file_apikey, "value", False)
