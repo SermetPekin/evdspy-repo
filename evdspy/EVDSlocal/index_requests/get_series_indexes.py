@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Any, Literal, Optional, Sequence, Union
 
 import pandas as pd
+import requests
 
 from evdspy.EVDSlocal.index_requests.get_series_indexes_utils import (
     DateLike,
@@ -12,6 +13,12 @@ from evdspy.EVDSlocal.index_requests.get_series_indexes_utils import (
 )
 from evdspy.EVDSlocal.index_requests.user_requests.Request_config import RequestConfig
 from evdspy.EVDSlocal.messages.error_classes import EvdsEmptyDataError
+from evdspy.EVDSlocal.requests_.json_cache import CacheTTL
+from evdspy.EVDSlocal.requests_.real_requests import (
+    DEFAULT_BACKOFF_FACTOR,
+    DEFAULT_RETRIES,
+    DEFAULT_TIMEOUT,
+)
 
 # EVDS silently truncates long daily/weekly ranges to the latest 1,000 rows.
 EVDS_PAGE_LIMIT = 1000
@@ -103,6 +110,11 @@ def get_series(
     basic: bool = True,
     paginate: bool = True,
     parse_dates: bool = True,
+    timeout: Optional[float] = DEFAULT_TIMEOUT,
+    retries: int = DEFAULT_RETRIES,
+    backoff_factor: float = DEFAULT_BACKOFF_FACTOR,
+    cache_ttl: CacheTTL = "daily",
+    session: Optional[requests.Session] = None,
 ) -> Union[pd.DataFrame, RequestConfig]:
     """Retrieve economic data series from the CBRT EVDS API as a pandas DataFrame.
 
@@ -173,6 +185,11 @@ def get_series(
         api_key=api_key,
         basic=basic,
         parse_dates=parse_dates,
+        timeout=timeout,
+        retries=retries,
+        backoff_factor=backoff_factor,
+        cache_ttl=cache_ttl,
+        session=session,
     )
 
     if debug or not paginate or not isinstance(first_page, pd.DataFrame):
@@ -217,6 +234,11 @@ def get_series(
                 api_key=api_key,
                 basic=basic,
                 parse_dates=parse_dates,
+                timeout=timeout,
+                retries=retries,
+                backoff_factor=backoff_factor,
+                cache_ttl=cache_ttl,
+                session=session,
             )
         except EvdsEmptyDataError:
             break
@@ -279,6 +301,11 @@ def get_series_internal(
     api_key: Optional[str] = None,
     basic: bool = True,
     parse_dates: bool = True,
+    timeout: Optional[float] = DEFAULT_TIMEOUT,
+    retries: int = DEFAULT_RETRIES,
+    backoff_factor: float = DEFAULT_BACKOFF_FACTOR,
+    cache_ttl: CacheTTL = "daily",
+    session: Optional[requests.Session] = None,
 ) -> Union[pd.DataFrame, RequestConfig]:
     """Execute a single EVDS series request without pagination."""
     from evdspy.EVDSlocal.index_requests.user_requests import (
@@ -304,7 +331,16 @@ def get_series_internal(
     # ............UrlBuilder..................................
     url_builder = UrlBuilder(config, url_type=None)
     # ............ApiRequester................................
-    api_requester = ApiRequester(url_builder, proxy_manager, api_key=api_key)
+    api_requester = ApiRequester(
+        url_builder,
+        proxy_manager,
+        api_key=api_key,
+        timeout=timeout,
+        retries=retries,
+        backoff_factor=backoff_factor,
+        session=session,
+        cache_ttl=cache_ttl,
+    )
 
     if debug:
         return api_requester.dry_request()

@@ -105,12 +105,19 @@ class MyCache:
         items = sorted(items)
         return items
 
+    def _decider_key(self) -> str:
+        if self.decider == CacheDecider.hour:
+            return datetime.now().strftime("%Y-%m-%d-%H")
+        if self.decider == CacheDecider.nocache:
+            return datetime.now().strftime("%Y-%m-%d-%H:%M:%S.%f")
+        return str(date.today())
+
     def safe_serialize(self, *items):
         safe_list = []
         for item in items:
             if isinstance(item, str):
                 safe_list.append(item)
-        safe_list = self.sort_safe(safe_list) + [str(self.decider)]
+        safe_list = self.sort_safe(safe_list) + [self._decider_key()]
         parameters = arg_sep.join(safe_list)
         return parameters
 
@@ -201,6 +208,7 @@ def save_pickle(file_name, data):
 
 
 def save_pickle_helper(file_name_path, data):
+    Path(file_name_path).parent.mkdir(parents=True, exist_ok=True)
     with open(file_name_path, "wb") as outfile:
         pickle.dump(data, outfile)
 

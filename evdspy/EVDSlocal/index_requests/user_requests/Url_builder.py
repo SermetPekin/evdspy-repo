@@ -21,7 +21,7 @@ class UrlBuilder:
         self.url_type = url_type
 
     def create_url_for_series(cls) -> str:
-        domain = cls.domain
+        domain = cls.domain.rstrip("/")
         return f"{domain}/{cls.alias}{cls.series_part}&startDate={cls.config.start_date}&endDate={cls.config.end_date}&type=json"
 
     @property
@@ -31,7 +31,8 @@ class UrlBuilder:
     @property
     def basic_url(self) -> str:
         config = self.config
-        return f"{self.domain}/{self.alias}{self.series_part}&startDate={config.start_date}&endDate={config.end_date}&type=json"
+        domain = self.domain.rstrip("/")
+        return f"{domain}/{self.alias}{self.series_part}&startDate={config.start_date}&endDate={config.end_date}&type=json"
 
     @property
     def url(self) -> str:
@@ -43,8 +44,9 @@ class UrlBuilder:
         aggregation_type_str = config.aggregation_type_to_str()
         freq_string = config.freq_str()
         """..."""
+        domain = self.domain.rstrip("/")
         parts = (
-            f"{self.domain}/{self.alias}{self.series_part}{freq_string}{formulas_str}{aggregation_type_str}",
+            f"{domain}/{self.alias}{self.series_part}{freq_string}{formulas_str}{aggregation_type_str}",
             f"startDate={config.start_date}",
             f"endDate={config.end_date}",
             "type=json"

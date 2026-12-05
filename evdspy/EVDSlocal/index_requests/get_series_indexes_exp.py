@@ -2,10 +2,17 @@ from dataclasses import dataclass
 from typing import Any, Callable, Literal, Optional, Union
 
 import pandas as pd
+import requests
 
 from evdspy.EVDSlocal.index_requests.get_series_indexes import get_series
 from evdspy.EVDSlocal.index_requests.get_series_indexes_utils import DateLike
 from evdspy.EVDSlocal.index_requests.user_requests.Request_config import RequestConfig
+from evdspy.EVDSlocal.requests_.json_cache import CacheTTL
+from evdspy.EVDSlocal.requests_.real_requests import (
+    DEFAULT_BACKOFF_FACTOR,
+    DEFAULT_RETRIES,
+    DEFAULT_TIMEOUT,
+)
 
 
 def create_metadata_url(series_code: str, response_type: str = "json") -> str:
@@ -19,6 +26,11 @@ def get_metadata_for_index(
     cache: bool = True,
     api_key: Optional[str] = None,
     debug: bool = False,
+    timeout: Optional[float] = DEFAULT_TIMEOUT,
+    retries: int = DEFAULT_RETRIES,
+    backoff_factor: float = DEFAULT_BACKOFF_FACTOR,
+    cache_ttl: CacheTTL = "daily",
+    session: Optional[requests.Session] = None,
 ) -> Union[pd.DataFrame, RequestConfig]:
     from evdspy.EVDSlocal.index_requests.user_requests import ApiRequester, DataProcessor
     from evdspy.EVDSlocal.index_requests.user_requests.Url_builder import HelpUrlBuilder
@@ -32,7 +44,14 @@ def get_metadata_for_index(
         config_local = RequestConfig(index_local, cache=cache)
         help_url_builder = HelpUrlBuilder(config_local)
         api_requester = ApiRequester(
-            help_url_builder, proxy_manager, api_key=api_key
+            help_url_builder,
+            proxy_manager,
+            api_key=api_key,
+            timeout=timeout,
+            retries=retries,
+            backoff_factor=backoff_factor,
+            session=session,
+            cache_ttl=cache_ttl,
         )
         if debug:
             return api_requester.dry_request()
@@ -53,6 +72,11 @@ def get_metadata(
     no_proxy: bool = False,
     api_key: Optional[str] = None,
     debug: bool = False,
+    timeout: Optional[float] = DEFAULT_TIMEOUT,
+    retries: int = DEFAULT_RETRIES,
+    backoff_factor: float = DEFAULT_BACKOFF_FACTOR,
+    cache_ttl: CacheTTL = "daily",
+    session: Optional[requests.Session] = None,
 ) -> Union[pd.DataFrame, RequestConfig]:
     """Query EVDS series/datagroup metadata directly without downloading observations.
 
@@ -69,6 +93,8 @@ def get_metadata(
         EVDS API key (resolved lazily at request time if omitted).
     debug : bool, default False
         If True, print request URLs and return ``RequestConfig`` without making HTTP requests.
+    timeout / retries / backoff_factor / cache_ttl / session : optional
+        HTTP transport and caching options.
 
     Returns
     -------
@@ -85,6 +111,11 @@ def get_metadata(
         cache=cache,
         api_key=api_key,
         debug=debug,
+        timeout=timeout,
+        retries=retries,
+        backoff_factor=backoff_factor,
+        cache_ttl=cache_ttl,
+        session=session,
     )
 
 
@@ -166,6 +197,11 @@ def get_series_exp(
     basic: bool = True,
     paginate: bool = True,
     parse_dates: bool = True,
+    timeout: Optional[float] = DEFAULT_TIMEOUT,
+    retries: int = DEFAULT_RETRIES,
+    backoff_factor: float = DEFAULT_BACKOFF_FACTOR,
+    cache_ttl: CacheTTL = "daily",
+    session: Optional[requests.Session] = None,
 ) -> Result:
     """Retrieve economic data series together with their EVDS metadata.
 
@@ -192,6 +228,11 @@ def get_series_exp(
         basic=basic,
         paginate=paginate,
         parse_dates=parse_dates,
+        timeout=timeout,
+        retries=retries,
+        backoff_factor=backoff_factor,
+        cache_ttl=cache_ttl,
+        session=session,
     )
 
     metadata_ = get_metadata_for_index(
@@ -200,6 +241,11 @@ def get_series_exp(
         cache=meta_cache,
         api_key=api_key,
         debug=debug,
+        timeout=timeout,
+        retries=retries,
+        backoff_factor=backoff_factor,
+        cache_ttl=cache_ttl,
+        session=session,
     )
 
     result = {

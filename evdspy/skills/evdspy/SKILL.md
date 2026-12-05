@@ -30,11 +30,20 @@ In evdspy ≥ 2.2.0, failures raise typed exceptions (`EvdsAuthError`, `EvdsEmpt
 ## 2. Core API
 
 ```python
-from evdspy import get_series, get_series_exp, get_metadata
+from evdspy import (
+    EvdsClient,
+    get_series,
+    get_series_exp,
+    get_metadata,
+    get_categories,
+    get_datagroups,
+    search_series,
+)
 
 df = get_series("TP.TUKFIY2025.GENEL")         # CPI, all dates since 01-01-2000
 df = get_series("TP.DK.USD.A.YTL", start_date="2024-01-01", end_date="2024-12-31")
 meta = get_metadata("TP.TUKFIY2025.GENEL")     # metadata only, no observations downloaded
+hits = search_series("inflation")              # discover series codes without leaving Python
 ```
 
 ### `get_series(...) -> pd.DataFrame`
@@ -45,9 +54,10 @@ meta = get_metadata("TP.TUKFIY2025.GENEL")     # metadata only, no observations 
 | `start_date` | `"01-01-2000"` | Accepts `"DD-MM-YYYY"`, ISO `"YYYY-MM-DD"`, or `datetime.date`/`datetime.datetime` (evdspy ≥ 2.2.0). Overridable via env var `START_DATE` |
 | `end_date` | `"01-01-2100"` | Same flexible formats as `start_date`. Overridable via env var `END_DATE` |
 | `frequency` | `None` (series' native) | `daily`, `business`, `weekly`, `semimonthly`, `monthly`, `quarterly`, `semiannually`, `annually`, or code 1–8. Aliases accepted — see section 4 |
-| `formulas` | `None` (level) | `level`, `percentage_change`, `difference`, `year_to_year_percent_change`, `year_to_year_differences`, `percentage_change_compared`, `difference_compared`, `moving_average`, `moving_sum` |
-| `aggregation` | `None` | How to aggregate when converting to a lower frequency: `avg`, `min`, `max`, `first`, `last`, `sum` |
-| `cache` | `False` | `True` caches responses on disk (`~/.cache/evdspy`) to avoid repeat requests |
+| `formulas` | `None` (level) | `level` (0), `percentage_change`/`pct` (1), `difference`/`diff` (2), `year_to_year_percent_change`/`yoy` (3), `year_to_year_differences`/`yoy_diff` (4), `percentage_change_compared`/`ytd_pct` (5), `difference_compared`/`ytd_diff` (6), `moving_average`/`ma` (7), `moving_sum`/`msum` (8) |
+| `aggregation` | `None` | How to aggregate when converting to a lower frequency: `avg` (`mean`), `min`, `max`, `first` (`start`), `last` (`end`), `sum` (`total`) |
+| `cache` | `False` | `True` caches JSON responses on disk (`~/.cache/evdspy/json`) with live TTL (`cache_ttl="daily"`, `"hourly"`, seconds, or `timedelta`) |
+| `timeout` / `retries` | `30.0` / `3` | Request timeout in seconds and automatic retry count with backoff on `429`/`502`/`503`/`504`/timeouts (evdspy ≥ 2.3.0) |
 | `proxy` / `proxies` | `None` | `"http://host:port"` or `{"http": ..., "https": ...}`. `http_proxy`/`https_proxy` in `.env` also work |
 | `no_proxy` | `False` | `True` bypasses any configured proxy |
 | `api_key` | `None` | See section 1 |
@@ -161,9 +171,10 @@ datagroup codes (`bie_...`) are kept as written.
 ## 5. Finding series codes
 
 EVDS codes are not guessable. Ways to find them:
-1. Browse https://evds3.tcmb.gov.tr, open a series, copy its code (e.g. `TP.TUKFIY2025.GENEL`).
-2. Call `get_metadata(code)` (evdspy ≥ 2.2.0; or `get_series_exp(code).metadata`) to confirm what a code is before relying on it.
-3. Ask the user for the code if unsure — do not invent codes.
+1. Search directly in Python (evdspy ≥ 2.3.0): `get_categories()`, `get_datagroups(category_id=...)`, `search_datagroups("consumer price")`, `search_series("usd", datagroup="bie_dkdovytl")`.
+2. Browse https://evds3.tcmb.gov.tr, open a series, copy its code (e.g. `TP.TUKFIY2025.GENEL`).
+3. Call `get_metadata(code)` (evdspy ≥ 2.2.0; or `get_series_exp(code).metadata`) to confirm what a code is before relying on it.
+4. Ask the user for the code if unsure — do not invent codes.
 
 Commonly used codes (verified against EVDS metadata, Dec 2026):
 
@@ -220,6 +231,17 @@ from evdspy import get_series_exp
 for group in ("bie_enfbek", "bie_abres2"):
     res = get_series_exp(group, cache=True, start_date="2015-01-01")
     res.to_excel(f"{group}.xlsx")
+```
+
+**Reusable client with shared HTTP session (evdspy ≥ 2.3.0)**
+```python
+from datetime import timedelta
+from evdspy import EvdsClient
+
+with EvdsClient(cache=True, cache_ttl=timedelta(hours=6), timeout=20) as client:
+    cpi = client.get_series("TP.TUKFIY2025.GENEL", start_date="2020-01-01", frequency="month", formulas="yoy")
+    fx = client.get_series("TP.DK.USD.A.YTL", start_date="2020-01-01", frequency="month", aggregation="mean")
+    meta = client.get_metadata(("TP.TUKFIY2025.GENEL", "TP.DK.USD.A.YTL"))
 ```
 
 **Check the request without hitting the API**

@@ -1,4 +1,5 @@
 # ...........................................................................................
+import logging
 import os
 import requests
 from typing import Any, Optional
@@ -9,11 +10,18 @@ from evdspy.EVDSlocal.config.apikey_class import ApikeyClass
 from evdspy.EVDSlocal.index_requests.user_requests.Url_builder import UrlBuilder
 from evdspy.EVDSlocal.index_requests.user_requests.Proxy_manager import ProxyManager
 from evdspy.EVDSlocal.index_requests.user_requests.Request_config import RequestConfig
-from evdspy.EVDSlocal.index_requests.user_requests.User_request_utils import cache_or_raw_fnc
 from evdspy.EVDSlocal.messages.error_classes import EvdsAuthError, EvdsRequestError
-from evdspy.EVDSlocal.requests_.real_requests import RealRequestWithParam
+from evdspy.EVDSlocal.requests_.json_cache import CacheTTL, get_json_cache
+from evdspy.EVDSlocal.requests_.real_requests import (
+    DEFAULT_BACKOFF_FACTOR,
+    DEFAULT_RETRIES,
+    DEFAULT_TIMEOUT,
+    RealRequestWithParam,
+)
 from evdspy.EVDSlocal.utils.utils_test import ApiClassWhileTesting
 from evdspy.EVDSlocal.utils.github_actions import PytestTesting, GithubActions
+
+logger = logging.getLogger("evdspy.request")
 
 # ...........................................................................................
 
@@ -58,12 +66,22 @@ class ApiRequester:
         url_builder: UrlBuilder,
         proxy_manager: ProxyManager,
         api_key: Optional[str] = None,
+        timeout: Optional[float] = DEFAULT_TIMEOUT,
+        retries: int = DEFAULT_RETRIES,
+        backoff_factor: float = DEFAULT_BACKOFF_FACTOR,
+        session: Optional[requests.Session] = None,
+        cache_ttl: CacheTTL = "daily",
     ):
         self.url_builder = url_builder
         self.proxy_manager = proxy_manager
         self.proxies = self.proxy_manager.get_proxies()
         self.url = self.url_builder.url
         self.api_key = api_key
+        self.timeout = DEFAULT_TIMEOUT if timeout is None else timeout
+        self.retries = retries
+        self.backoff_factor = backoff_factor
+        self.session = session
+        self.cache_ttl = cache_ttl
         self.response = None
 
     def get(self):
@@ -138,19 +156,25 @@ class ApiRequester:
                 response_text=response.text,
             ) from exc
 
-    def request(self) -> Any:
+    def _fetch_with_cache(self, proxies: Any, use_cache: bool) -> Any:
+        cache = get_json_cache()
+        if use_cache:
+            hit, cached_payload = cache.get(self.url, ttl=self.cache_ttl)
+            if hit:
+                return cached_payload
+
         api_key = self.get_api_key(check=True)
-        proxies = self.proxy_manager.get_proxies()
-
-        def local_request(url: str) -> requests.Response:
-            requester = RealRequestWithParam(url, proxies=proxies, api_key=api_key)
-            return requester.request()
-
-        request_func = cache_or_raw_fnc(
-            local_request, cache=self.url_builder.config.cache
+        requester = RealRequestWithParam(
+            self.url,
+            proxies=proxies,
+            api_key=api_key,
+            timeout=self.timeout,
+            retries=self.retries,
+            backoff_factor=self.backoff_factor,
+            session=self.session,
         )
         try:
-            response = request_func(self.url)
+            response = requester.request()
         except requests.RequestException as exc:
             raise EvdsRequestError(
                 f"EVDS API request failed: {exc}",
@@ -158,7 +182,15 @@ class ApiRequester:
             ) from exc
 
         self.response = response
-        return self._validate_and_parse_response(response)
+        payload = self._validate_and_parse_response(response)
+        if use_cache:
+            cache.set(self.url, payload)
+        return payload
+
+    def request(self) -> Any:
+        proxies = self.proxy_manager.get_proxies() if self.proxy_manager is not None else None
+        use_cache = bool(getattr(self.url_builder.config, "cache", False))
+        return self._fetch_with_cache(proxies=proxies, use_cache=use_cache)
 
     def is_ok(self) -> bool:
         response = self.response
@@ -166,7 +198,7 @@ class ApiRequester:
         if not ok:
             self.dry_request()
             raise EvdsRequestError("EVDS API request was not successful.", url=self.url)
-        print("<data is here>")
+        logger.debug("EVDS response OK for %s", self.url)
         return ok
 
 
@@ -177,32 +209,26 @@ class ApiRequesterNoProxy(ApiRequester):
         url_builder: UrlBuilder,
         proxy_manager: Optional[ProxyManager] = None,
         api_key: Optional[str] = None,
+        timeout: Optional[float] = DEFAULT_TIMEOUT,
+        retries: int = DEFAULT_RETRIES,
+        backoff_factor: float = DEFAULT_BACKOFF_FACTOR,
+        session: Optional[requests.Session] = None,
+        cache_ttl: CacheTTL = "daily",
     ):
         self.url_builder = url_builder
         self.proxy_manager = None
         self.proxies = None
         self.url = self.url_builder.url
         self.api_key = api_key
+        self.timeout = DEFAULT_TIMEOUT if timeout is None else timeout
+        self.retries = retries
+        self.backoff_factor = backoff_factor
+        self.session = session
+        self.cache_ttl = cache_ttl
         self.response = None
 
     def request(self) -> Any:
-        api_key = self.get_api_key(check=True)
+        use_cache = bool(getattr(self.url_builder.config, "cache", False))
+        return self._fetch_with_cache(proxies=None, use_cache=use_cache)
 
-        def local_request(url: str) -> requests.Response:
-            requester = RealRequestWithParam(url, proxies=None, api_key=api_key)
-            return requester.request()
-
-        request_func = cache_or_raw_fnc(
-            local_request, cache=self.url_builder.config.cache
-        )
-        try:
-            response = request_func(self.url)
-        except requests.RequestException as exc:
-            raise EvdsRequestError(
-                f"EVDS API request failed: {exc}",
-                url=self.url,
-            ) from exc
-
-        self.response = response
-        return self._validate_and_parse_response(response)
 

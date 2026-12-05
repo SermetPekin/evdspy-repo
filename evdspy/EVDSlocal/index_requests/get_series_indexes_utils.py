@@ -200,7 +200,7 @@ class Formulas(Enum):
     moving_sum = 8
 
     def __str__(self):
-        return self.value
+        return str(self.value)
 
     @classmethod
     def from_str(cls, string: str):
@@ -235,7 +235,7 @@ class Frequency(Enum):
     annually = 8
 
     def __str__(self):
-        return self.value
+        return str(self.value)
 
     def __call__(self, *args, **kwargs):
         return f"&frequency={self.value}"
@@ -316,15 +316,126 @@ def freq_enum(frequency: Union[str, int]) -> str:
     return f"&frequency={FREQUENCY_NAMES.index(name) + 1}"
 
 
+AGGREGATION_NAMES = ("avg", "min", "max", "first", "last", "sum")
+
+AGGREGATION_ALIASES = {
+    "avg": "avg",
+    "average": "avg",
+    "mean": "avg",
+    "min": "min",
+    "minimum": "min",
+    "max": "max",
+    "maximum": "max",
+    "first": "first",
+    "start": "first",
+    "open": "first",
+    "last": "last",
+    "end": "last",
+    "close": "last",
+    "sum": "sum",
+    "total": "sum",
+}
+
+FORMULA_ALIASES = {
+    "level": 0,
+    "raw": 0,
+    "percentagechange": 1,
+    "percentchange": 1,
+    "pctchange": 1,
+    "pct": 1,
+    "mom": 1,
+    "difference": 2,
+    "diff": 2,
+    "yeartoyearpercentchange": 3,
+    "yeartoyearpercentagechange": 3,
+    "yoy": 3,
+    "yoypct": 3,
+    "yoypercent": 3,
+    "annualpct": 3,
+    "yeartoyear": 3,
+    "yeartoyeardifferences": 4,
+    "yeartoyeardifference": 4,
+    "yoydiff": 4,
+    "percentagechangecompared": 5,
+    "ytdpct": 5,
+    "pctvsprevyearend": 5,
+    "differencecompared": 6,
+    "ytddiff": 6,
+    "diffvsprevyearend": 6,
+    "movingaverage": 7,
+    "ma": 7,
+    "mavg": 7,
+    "movingsum": 8,
+    "msum": 8,
+}
+
+
+def normalize_aggregation(aggregation: Union[str, AggregationType, None]) -> Optional[str]:
+    """Return the canonical EVDS aggregation name, accepting common aliases.
+
+    None stays None. Raises ValueError for unknown values instead of letting
+    typos (e.g. 'median') reach EVDS unchecked.
+    """
+    if aggregation is None:
+        return None
+    if isinstance(aggregation, AggregationType):
+        return aggregation.value
+    if isinstance(aggregation, str):
+        key = aggregation.strip().lower()
+        for ch in (" ", "-", "_"):
+            key = key.replace(ch, "")
+        if key in AGGREGATION_ALIASES:
+            return AGGREGATION_ALIASES[key]
+    raise ValueError(
+        f"Unknown aggregation {aggregation!r}. Use one of: {', '.join(AGGREGATION_NAMES)} "
+        f"(aliases such as 'mean', 'average', 'total', 'start', 'end' also work)."
+    )
+
+
+def normalize_formula(formula: Union[str, int, Formulas, None]) -> Optional[int]:
+    """Return the canonical EVDS formula code (0-8) for a name, alias, or code.
+
+    None stays None. Raises ValueError for unknown names or out-of-range codes.
+    """
+    if formula is None:
+        return None
+    if isinstance(formula, Formulas):
+        return formula.value
+    if isinstance(formula, bool):
+        raise ValueError(f"Invalid formula: {formula!r}")
+    if isinstance(formula, int):
+        if 0 <= formula <= 8:
+            return formula
+        raise ValueError(
+            f"Invalid formula code {formula!r}. EVDS formula codes are 0-8."
+        )
+    if isinstance(formula, str):
+        key = formula.strip().lower()
+        if key.isdigit():
+            return normalize_formula(int(key))
+        for ch in (" ", "-", "_"):
+            key = key.replace(ch, "")
+        if key in FORMULA_ALIASES:
+            return FORMULA_ALIASES[key]
+    raise ValueError(
+        f"Unknown formula {formula!r}. Use a code 0-8 or a name/alias such as "
+        f"'level', 'percentage_change' ('pct'), 'difference' ('diff'), "
+        f"'year_to_year_percent_change' ('yoy'), 'year_to_year_differences' ('yoy_diff'), "
+        f"'moving_average' ('ma'), 'moving_sum'."
+    )
+
+
 def correct_types(value: Optional[tuple], enum_class) -> Union[str, int, tuple]:
     if value is None:
         return value
-    # first_type = type(next(iter(enum_class)).value)
-    if isinstance(value, tuple):
-        return tuple(map(lambda x: correct_types(x, enum_class), value))
+    if isinstance(value, (tuple, list)):
+        return tuple(correct_types(x, enum_class) for x in value)
+    if enum_class is Formulas:
+        return normalize_formula(value)
+    if enum_class is AggregationType:
+        return normalize_aggregation(value)
     if isinstance(value, enum_class):
         return value.value
     if isinstance(value, str) and hasattr(enum_class, "from_str"):
         return enum_class.from_str(value).value
-    else:
-        return value
+    return value

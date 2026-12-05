@@ -14,13 +14,16 @@
     pip install evdspy -U
 
 
-### Updated on this version (2.2.0)
-- **Built-in pagination** (`paginate=True` by default): `get_series` / `get_series_exp` automatically page backwards past EVDS's 1,000-row response limit so long daily/weekly ranges never silently lose history.
-- **Consistent dates & flexible date inputs**: `Tarih` is always used as the date column (never `index`), `parse_dates=True` (default) normalizes all frequencies and aggregations into clean period-start `Timestamp`s, and `start_date`/`end_date` accept ISO `"YYYY-MM-DD"`, `datetime.date`/`datetime.datetime`, and `"DD-MM-YYYY"`.
-- **Lazy `EVDS_API_KEY` resolution**: `EVDS_API_KEY` is read at request time rather than import time, so calling `load_dotenv()` or setting `os.environ["EVDS_API_KEY"]` after `import evdspy` works immediately.
-- **Typed exceptions**: raises `EvdsAuthError`, `EvdsEmptyDataError`, and `EvdsRequestError` (all inheriting from `EvdsError`) instead of returning `False`/`None`.
-- **Metadata-only helper**: `get_metadata(codes)` fetches series/datagroup metadata (`START.DATE`, `END.DATE`, `UNIT`, `FREQUENCY.STR`, etc.) without downloading observations.
-- **Pandas 3 / 4 compatibility & clean exports**: removed all `inplace=True` deprecation warnings, exposed `evdspy.__version__`, and defined a clean `__all__`.
+### Updated on this version (2.3.0)
+- **HTTP resilience & pooling**: shared `requests.Session`, default `timeout=30`, and automatic exponential backoff retries on `429` / `502` / `503` / `504` and transient network timeouts.
+- **Validated `formulas` & `aggregation` with aliases**: accepts `aggregation="mean"`, `"total"`, `"start"`, `"end"` and `formulas="yoy"`, `"pct"`, `"diff"`, `"ma"`, `"msum"`; unknown values or tuple length mismatches raise clear `ValueError`s before making any request.
+- **JSON disk cache with live TTL**: replaces pickled responses with portable UTF-8 JSON under `~/.cache/evdspy/json`, supports dynamic `cache_ttl` (`"daily"`, `"hourly"`, `"nocache"`, seconds, or `datetime.timedelta`), and uses Python `logging` instead of printing to stdout.
+- **Series discovery helpers**: `get_categories()`, `get_datagroups(category_id=...)`, `search_datagroups(query)`, and `search_series(query, datagroup=...)` return clean pandas DataFrames.
+- **`EvdsClient` class**: reusable stateful client sharing configuration and an HTTP session (`with EvdsClient(api_key=..., cache=True) as client:`).
+- **Cleaner packaging & faster imports**: moved `pytest` out of runtime dependencies, fixed Poetry 2.x group config, removed the double slash from EVDS URLs, and made legacy CLI/menu helpers lazy-loaded via PEP 562.
+- **Built-in pagination (2.2.0)**: `paginate=True` (default) automatically pages backwards past EVDS's 1,000-row limit.
+- **Consistent dates & flexible date inputs (2.2.0)**: `Tarih` is always used as the date column (never `index`), `parse_dates=True` normalizes all frequencies into period-start `Timestamp`s, and `start_date`/`end_date` accept `"YYYY-MM-DD"`, `datetime.date`/`datetime.datetime`, and `"DD-MM-YYYY"`.
+- **Lazy `EVDS_API_KEY`, typed exceptions & `get_metadata()` (2.2.0)**: `EVDS_API_KEY` is read at request time, failures raise `EvdsAuthError`/`EvdsEmptyDataError`/`EvdsRequestError`, and `get_metadata(codes)` fetches metadata without downloading observations.
 - ***frequency*** accepts aliases such as `yearly`, `quarter`, `month`, `week`, `semi-annual` and codes 1-8; unknown values raise a `ValueError` instead of silently returning daily data (2.1.5).
 - ***AI agent skill*** added: `evdspy` ships a [`SKILL.md`](evdspy/skills/evdspy/SKILL.md) that teaches AI coding assistants (Claude Code, Cursor, Codex, Copilot, …) how to use this package correctly. See [Using evdspy with AI assistants](#using-evdspy-with-ai-assistants-skill).
 - ***get_series_exp*** function was added 

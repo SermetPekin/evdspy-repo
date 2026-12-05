@@ -7,7 +7,9 @@ from evdspy.EVDSlocal.components.excel_class import replace_all
 from evdspy.EVDSlocal.index_requests.get_series_indexes_utils import (
     DateLike,
     freq_enum,
+    normalize_aggregation,
     normalize_date,
+    normalize_formula,
     normalize_frequency,
     correct_types,
     AggregationType,
@@ -91,36 +93,44 @@ class RequestConfig(Serialize):
         self.index = tuple(map(UserRequestUtils.clean_chars, self.index))
 
     def correct_index(self):
-        if "\n" in self.index or "\t" in self.index:
+        if isinstance(self.index, (int, float, bool)) or self.index is None:
+            raise ValueError("index must be a non-empty series code string or sequence of strings.")
+        if isinstance(self.index, str) and ("\n" in self.index or "\t" in self.index):
             self.index = self.template_to_tuple(self.index)
         self.index = (
-            tuple([self.index])
-            if not isinstance(
-                self.index,
-                (
-                    tuple,
-                    list,
-                ),
-            )
-            else self.index
+            (self.index,)
+            if not isinstance(self.index, (tuple, list))
+            else tuple(self.index)
         )
         self.clean()
+        self.index = tuple(x for x in self.index if x)
         self.upper_index()
         self.check_index()
 
     def correct_formulas_aggr(self):
-        self.formulas = self.correct_type_to_tuple(self.formulas)
-        self.aggregation = self.correct_type_to_tuple(self.aggregation)
+        self.formulas = self.correct_type_to_tuple(self.formulas, param_name="formulas")
+        if self.formulas is not None:
+            self.formulas = tuple(normalize_formula(x) for x in self.formulas)
+        self.aggregation = self.correct_type_to_tuple(
+            self.aggregation, param_name="aggregation"
+        )
+        if self.aggregation is not None:
+            self.aggregation = tuple(normalize_aggregation(x) for x in self.aggregation)
 
-    def correct_type_to_tuple(self, value: any) -> Optional[tuple]:
+    def correct_type_to_tuple(
+        self, value: any, param_name: str = "parameter"
+    ) -> Optional[tuple]:
         if value is None:
             return None
         if isinstance(value, (list, tuple)):
             if len(value) == len(self.index):
-                return value
-        if isinstance(value, (str,)):
-            return tuple(value for _ in self.index)
-        return tuple(value[0] for _ in self.index)
+                return tuple(value)
+            if len(value) == 1:
+                return tuple(value[0] for _ in self.index)
+            raise ValueError(
+                f"{param_name} length ({len(value)}) must be 1 or match the number of series ({len(self.index)})."
+            )
+        return tuple(value for _ in self.index)
 
     @staticmethod
     def template_to_tuple(index: str) -> tuple:
@@ -132,14 +142,8 @@ class RequestConfig(Serialize):
         return tuple(x for x in t if x is not None and len(x) > 3)
 
     def check_index(self) -> None:
-        if isinstance(
-            self.index,
-            (
-                int,
-                float,
-            ),
-        ):
-            raise ValueError("index must be a string ot tuple of string ")
+        if not self.index:
+            raise ValueError("index must contain at least one series or datagroup code.")
 
     def freq_str(self) -> str:
         if self.frequency is None:
@@ -164,18 +168,16 @@ class RequestConfig(Serialize):
         return self.agr_form_type_to_str(self.formulas, "formulas")
 
     def check(self) -> None:
-        if self.formulas is not None:
-            assert len(self.formulas) == len(self.index)
-        if self.aggregation is not None:
-            assert len(self.aggregation) == len(self.index)
-        if self.frequency is not None:
-            assert isinstance(
-                self.frequency,
-                (
-                    int,
-                    str,
-                ),
+        if self.formulas is not None and len(self.formulas) != len(self.index):
+            raise ValueError(
+                f"formulas length ({len(self.formulas)}) must match index length ({len(self.index)})."
             )
+        if self.aggregation is not None and len(self.aggregation) != len(self.index):
+            raise ValueError(
+                f"aggregation length ({len(self.aggregation)}) must match index length ({len(self.index)})."
+            )
+        if self.frequency is not None and not isinstance(self.frequency, (int, str)):
+            raise ValueError(f"Invalid frequency type: {type(self.frequency).__name__}")
 
     def create_series_part(self) -> str:
         indexes = self.index
