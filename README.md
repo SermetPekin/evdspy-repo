@@ -15,6 +15,7 @@
 
 
 ### Updated on this version
+- ***frequency*** now accepts aliases such as `yearly`, `quarter`, `month`, `week`, `semi-annual` and codes 1-8; unknown values raise a `ValueError` instead of silently returning daily data (2.1.5).
 - ***AI agent skill*** added: `evdspy` now ships a [`SKILL.md`](evdspy/skills/evdspy/SKILL.md) that teaches AI coding assistants (Claude Code, Cursor, Codex, Copilot, …) how to use this package correctly. See [Using evdspy with AI assistants](#using-evdspy-with-ai-assistants-skill).
 - ***get_series_exp*** function was added 
 
@@ -232,7 +233,7 @@ def get_series(
         index: Union[str, tuple[str]],
         start_date: str = '01-01-2000',
         end_date: str = '01-01-2100',
-        frequency: str = None,  # | monthly | weekly | annually | semimonthly | semiannually | business
+        frequency: str = None,  # | daily | business | weekly | semimonthly | monthly | quarterly | semiannually | annually  (or code 1-8)
         formulas: str = None,  # | level | percentage_change | difference |
         #   | year_to_year_percent_change | year_to_year_differences |
         aggregation: str = None,  # | avg      |min    | max    | first    | last    |    sum
@@ -251,6 +252,26 @@ proxies = {
             'https':  "http://proxy.example.com:80",
         }
 """
+```
+
+### frequency names and aliases
+
+`frequency` accepts the canonical names, common aliases (case, spaces, `-` and `_` are ignored) or the EVDS codes 1-8.
+Unknown values raise a `ValueError` (before 2.1.5 they silently returned daily data).
+
+| Code | Name | Also accepted |
+|---|---|---|
+| 1 | `daily` | `day`, `d` |
+| 2 | `business` | `business day`, `workday`, `b` |
+| 3 | `weekly` | `week`, `w` |
+| 4 | `semimonthly` | `semi-monthly`, `twice monthly` |
+| 5 | `monthly` | `month`, `m` |
+| 6 | `quarterly` | `quarter`, `q` |
+| 7 | `semiannually` | `semiannual`, `semi-annual`, `half-yearly`, `biannual` |
+| 8 | `annually` | `annual`, `yearly`, `year`, `a`, `y` |
+
+```python
+get_series("TP.DK.USD.A.YTL", frequency="yearly", aggregation="avg")   # same as "annually" or 8
 ```
 
 ## Documentation

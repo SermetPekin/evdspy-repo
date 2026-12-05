@@ -6,6 +6,7 @@ from typing import Union, Optional
 from evdspy.EVDSlocal.components.excel_class import replace_all
 from evdspy.EVDSlocal.index_requests.get_series_indexes_utils import (
     freq_enum,
+    normalize_frequency,
     correct_types,
     AggregationType,
     Formulas,
@@ -63,6 +64,9 @@ class RequestConfig(Serialize):
 
     def __post_init__(self):
         self.initial_index = self.index
+        # canonical name ("monthly", ...) so URL building, date parsing and caching agree;
+        # raises ValueError for unknown values instead of silently returning daily data
+        self.frequency = normalize_frequency(self.frequency)
         self.correct_index()
         self.correct_formulas_aggr()
         self.check()
@@ -132,8 +136,6 @@ class RequestConfig(Serialize):
     def freq_str(self) -> str:
         if self.frequency is None:
             return ""
-        if isinstance(self.frequency, int):
-            return f"&frequency={self.frequency}"
         return freq_enum(self.frequency)
 
     def agr_form_type_to_str(

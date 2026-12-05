@@ -44,7 +44,7 @@ df = get_series("TP.DK.USD.A.YTL", start_date="01-01-2024", end_date="31-12-2024
 | `index` | — | One series code, a tuple/list of codes, a multi-line template string, or a datagroup (`bie_...`) |
 | `start_date` | `"01-01-2000"` | **`DD-MM-YYYY`** (day first!). Overridable via env var `START_DATE` |
 | `end_date` | `"01-01-2100"` | **`DD-MM-YYYY`**. Overridable via env var `END_DATE` |
-| `frequency` | `None` (series' native) | `daily`, `business`, `weekly`, `semimonthly`, `monthly`, `quarterly`, `semiannually`, `annually` (or int 1–8) |
+| `frequency` | `None` (series' native) | `daily`, `business`, `weekly`, `semimonthly`, `monthly`, `quarterly`, `semiannually`, `annually`, or code 1–8. Aliases accepted — see section 4 |
 | `formulas` | `None` (level) | `level`, `percentage_change`, `difference`, `year_to_year_percent_change`, `year_to_year_differences`, `percentage_change_compared`, `difference_compared`, `moving_average`, `moving_sum` |
 | `aggregation` | `None` | How to aggregate when converting to a lower frequency: `avg`, `min`, `max`, `first`, `last`, `sum` |
 | `cache` | `False` | `True` caches responses on disk (`~/.cache/evdspy`) to avoid repeat requests |
@@ -58,10 +58,18 @@ Returned DataFrame — **the shape changes with the parameters**, so don't hard-
 - one float column per series, named by its code with dots (e.g. `TP.TUKFIY2025.GENEL`);
 - with `formulas`, the column gets the formula number as a suffix: `TP.TUKFIY2025.GENEL-3`
   (`year_to_year_percent_change` → `-3`, `percentage_change` → `-1`, … full list in section 4);
-- the date column is named **`Tarih`** for plain requests, but **`index`** when
-  `frequency`/`formulas`/`aggregation` are set;
-- dates come back as strings in different formats (`"2025-12"` monthly, `"01-12-2025"`
-  with `frequency`) or as datetimes (weekly/daily);
+- the date column is named **`Tarih`**, except with `frequency="monthly"`/`"quarterly"`,
+  where it is named **`index`**;
+- date values depend on the frequency:
+
+  | Frequency | Date column | Example value |
+  |---|---|---|
+  | daily, business, weekly, semimonthly | `Tarih` | `Timestamp('2023-01-06')` |
+  | `frequency="monthly"` / `"quarterly"` | `index` | `'01-04-2023'` (DD-MM-YYYY string) |
+  | monthly series, no `frequency` given | `Tarih` | `'2025-12'` |
+  | semiannually | `Tarih` | `'2023-S1'` |
+  | annually | `Tarih` | `2023` (int) |
+
 - weekly data has an extra `YEARWEEK` column.
 
 To get a clean, datetime-indexed frame every time, use the `tidy` helper in section 6.
@@ -116,8 +124,23 @@ datagroup codes (`bie_...`) are kept as written.
 
 ## 4. Frequency, formulas, aggregation — rules that bite
 
-- **Unknown `frequency` strings silently fall back to `daily`.** Use only the exact names above.
-  `"yearly"`/`"annual"` → use `"annually"` (`"annual"` also accepted). `"quarter"` is wrong; use `"quarterly"`.
+- **`frequency` accepts names, aliases and codes** (case, spaces, `-`, `_` ignored), evdspy ≥ 2.1.5:
+
+  | Code | Canonical name | Also accepted |
+  |---|---|---|
+  | 1 | `daily` | `day`, `d` |
+  | 2 | `business` | `business day(s)`, `workday(s)`, `b` |
+  | 3 | `weekly` (Friday) | `week`, `w` |
+  | 4 | `semimonthly` | `semi-monthly`, `twice monthly`, `half monthly` |
+  | 5 | `monthly` | `month`, `m` |
+  | 6 | `quarterly` | `quarter`, `q` |
+  | 7 | `semiannually` | `semiannual`, `semi-annual`, `half-yearly`, `half year`, `biannual(ly)` |
+  | 8 | `annually` | `annual`, `yearly`, `year`, `a`, `y` |
+
+  Anything else (`"biweekly"`, `"bimonthly"`, `"hourly"`, typos, codes outside 1–8) raises
+  `ValueError` before any request is made. In evdspy ≤ 2.1.4, unknown names **silently returned
+  daily data** — if the user is on an old version, use only the canonical names
+  (`pip install -U evdspy` to upgrade).
 - `formulas` and `aggregation` are **per series**:
   - a single string → applied to every series;
   - a tuple → must have **exactly one entry per series**, in the same order.
@@ -165,16 +188,23 @@ look for the replacement series/datagroup on the EVDS site.
 
 ## 6. Recipes
 
-**`tidy` — clean, datetime-indexed frame for analysis or plotting** (pandas ≥ 2.0)
+**`tidy` — clean, datetime-indexed frame for analysis or plotting** (works for every frequency;
+each period is dated at its start: `2023-S2` → 2023-07-01, `2023` → 2023-01-01)
 ```python
 import pandas as pd
 
 def tidy(df: pd.DataFrame) -> pd.DataFrame:
     """Normalise any get_series output: DatetimeIndex named 'date', series columns only."""
     date_col = "Tarih" if "Tarih" in df.columns else df.columns[0]   # 'Tarih' or 'index'
-    out = df.copy()
-    out[date_col] = pd.to_datetime(out[date_col], format="mixed", dayfirst=True, errors="coerce")
-    out = out.rename(columns={date_col: "date"}).set_index("date")
+    s = df[date_col].astype(str).str.strip()
+    s = (s.str.replace(r"^(\d{4})$", r"\1-01-01", regex=True)        # annual: 2023
+          .str.replace(r"^(\d{4})-S1$", r"\1-01-01", regex=True)     # semiannual: 2023-S1
+          .str.replace(r"^(\d{4})-S2$", r"\1-07-01", regex=True)
+          .str.replace(r"^(\d{4})-Q(\d)$", r"\1Q\2", regex=True))    # quarterly: 2023-Q1
+    out = df.drop(columns=[date_col])
+    out.index = pd.Index(
+        [pd.Period(x, "Q").start_time if "Q" in x else pd.to_datetime(x, dayfirst=x[2:3] == "-", errors="coerce")
+         for x in s], name="date")
     return out.drop(columns=[c for c in ("YEARWEEK", "UNIXTIME") if c in out.columns])
 ```
 
@@ -212,10 +242,12 @@ cfg = get_series("TP.TUKFIY2025.GENEL", frequency="monthly", debug=True)  # prin
 | Returns `None`/`False`, or no data | Missing/invalid API key (section 1); wrong series code; date range with no data |
 | Series stops at an old date | Series was archived/rebased — see section 5 |
 | Empty or unexpected dates | Dates given as `YYYY-MM-DD` or `MM-DD-YYYY` — must be `DD-MM-YYYY` |
-| Data is daily when monthly was expected | Misspelled `frequency` (falls back to daily) |
+| `ValueError: Unknown frequency ...` | Use a name/alias/code from section 4 |
+| Data is daily when monthly was expected | evdspy ≤ 2.1.4 with a misspelled `frequency` (silently fell back to daily) — upgrade or use the canonical name |
 | `AssertionError` | `formulas`/`aggregation` tuple length ≠ number of series |
-| `KeyError: 'Tarih'` or a series code | Date column is `index` when frequency/formulas/aggregation are set; formula columns have a `-N` suffix — use `tidy()` |
+| `KeyError: 'Tarih'` or a series code | Date column is `index` with monthly/quarterly `frequency`; formula columns have a `-N` suffix — use `tidy()` |
 | Latest months are `NaN` for some series | Series are published with different lags; `dropna()` per column, not across all |
+| Annual dates are `1970-01-01 00:00:00.000002023` | `pd.to_datetime` read the integer year as nanoseconds — use `tidy()` |
 | Stale numbers | `cache=True` served an old response — rerun with `cache=False` or call `clear_cache()` |
 | Timeouts behind corporate network | Pass `proxy=`/`proxies=` or set `http_proxy`/`https_proxy` in `.env` |
 

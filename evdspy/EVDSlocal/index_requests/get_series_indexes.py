@@ -161,7 +161,9 @@ def get_series_internal(
         The end date for the data retrieval in 'DD-MM-YYYY' format, by default calls default_end_date_fnc().
     frequency : str, optional
         The frequency at which data should be retrieved.
-        monthly | weekly | annually | semimonthly | semiannually | business
+        daily | business | weekly | semimonthly | monthly | quarterly | semiannually | annually
+        or an EVDS code 1-8. Aliases such as 'yearly', 'quarter', 'month', 'week', 'semi-annual'
+        are accepted; unknown values raise ValueError.
     formulas : str or tuple of str, optional
         The computation methods to apply to the data series
         level | percentage_change | difference | year_to_year_percent_change | year_to_year_differences
