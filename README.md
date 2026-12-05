@@ -15,9 +15,61 @@
 
 
 ### Updated on this version
+- ***AI agent skill*** added: `evdspy` now ships a [`SKILL.md`](evdspy/skills/evdspy/SKILL.md) that teaches AI coding assistants (Claude Code, Cursor, Codex, Copilot, …) how to use this package correctly. See [Using evdspy with AI assistants](#using-evdspy-with-ai-assistants-skill).
 - ***get_series_exp*** function was added 
 
     see [Documentation](https://evdspy-repo.readthedocs.io/en/latest/home.html)  for its usage and result data types 
+
+## Using evdspy with AI assistants (SKILL)
+
+`evdspy` includes an agent skill at [`evdspy/skills/evdspy/SKILL.md`](evdspy/skills/evdspy/SKILL.md).
+It gives an AI assistant what it needs to write working evdspy code on the first try:
+
+- API key setup (`.env`, environment variable, `api_key=`, `save()`)
+- every `get_series` / `get_series_exp` parameter, with the allowed `frequency`, `formulas` and `aggregation` values
+- the output shapes (the date column is `Tarih` or `index`; formula columns get a `-N` suffix) and a `tidy()` helper that normalises them
+- checked series codes (current CPI is `TP.TUKFIY2025.GENEL`; `TP.FG.J0` is archived), datagroups (`bie_...`), recipes, and a troubleshooting table
+
+The skill is installed with the package (`pip install -U evdspy`), so you can copy it from there.
+
+### Claude Code
+
+```bash
+# for all your projects (personal skill)
+mkdir -p ~/.claude/skills
+cp -r "$(python -c 'import evdspy, os; print(os.path.join(os.path.dirname(evdspy.__file__), "skills", "evdspy"))')" ~/.claude/skills/
+
+# or only for the current project (commit it to share with your team)
+mkdir -p .claude/skills
+cp -r "$(python -c 'import evdspy, os; print(os.path.join(os.path.dirname(evdspy.__file__), "skills", "evdspy"))')" .claude/skills/
+```
+
+Without pip, download it straight from GitHub:
+
+```bash
+mkdir -p ~/.claude/skills/evdspy
+curl -fsSL https://raw.githubusercontent.com/SermetPekin/evdspy-repo/main/evdspy/skills/evdspy/SKILL.md \
+     -o ~/.claude/skills/evdspy/SKILL.md
+```
+
+Claude Code finds the skill automatically. It loads the skill when you ask for things like
+*"get Turkish CPI inflation since 2020 from EVDS and plot it"*, or you can run it directly with `/evdspy`.
+
+### Other AI tools (Cursor, GitHub Copilot, Codex, Gemini CLI, …)
+
+`SKILL.md` is plain Markdown with a short YAML header, so any assistant can read it:
+
+- **Codex / agents that read `AGENTS.md`**: copy the file into your project and add a line to `AGENTS.md`, e.g. `For EVDS / evdspy tasks, follow docs/evdspy-SKILL.md.`
+- **Cursor**: save it as `.cursor/rules/evdspy.md` (or `.mdc`).
+- **GitHub Copilot**: append its content to `.github/copilot-instructions.md`.
+- **Chat assistants**: attach or paste the file at the start of the conversation.
+
+Find the installed copy with:
+
+```python
+import evdspy, os
+print(os.path.join(os.path.dirname(evdspy.__file__), "skills", "evdspy", "SKILL.md"))
+```
 
 ### other alternative libraries 
 ### evdschat

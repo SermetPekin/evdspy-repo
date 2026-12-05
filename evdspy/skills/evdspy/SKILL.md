@@ -1,0 +1,230 @@
+---
+name: evdspy
+description: Fetch Turkish macroeconomic and financial time series (inflation/CPI, exchange rates, interest rates, reserves, balance of payments, inflation expectations, tourism, etc.) from the Central Bank of the Republic of Türkiye (CBRT/TCMB) EVDS API using the `evdspy` Python package. Use when the user mentions EVDS, EDDS, TCMB, CBRT, evdspy, series codes like `TP.TUKFIY2025.GENEL` or `TP.DK.USD.A.YTL`, datagroups like `bie_...`, or asks for Turkish economic data as a pandas DataFrame or Excel file.
+---
+
+# evdspy — CBRT EVDS data in Python
+
+`evdspy` wraps the EVDS API of the Central Bank of the Republic of Türkiye and returns
+pandas DataFrames. It is **not** an official CBRT package.
+
+- Install: `pip install -U evdspy` (Python ≥ 3.10)
+- API key: free, from https://evds3.tcmb.gov.tr/login (user profile → API key)
+- Series browser: https://evds3.tcmb.gov.tr — official API docs: https://evds3.tcmb.gov.tr/dokumanlar
+- Package docs: https://evdspy-repo.readthedocs.io/en/latest/
+
+## 1. API key — set it up before the first request
+
+Pick one. Never hard-code a real key into files you commit.
+
+1. **`.env` file in the working directory** (recommended; loaded automatically on `import evdspy`):
+   ```bash
+   EVDS_API_KEY=YourApiKeyHere
+   ```
+2. **Environment variable** `EVDS_API_KEY` exported in the shell.
+3. **`api_key=` argument** on `get_series(...)` — the first valid key passed this way is also saved
+   locally and reused by later calls.
+4. **Save once**: `from evdspy import save; save("YourApiKeyHere")` or `evdspy save` in a terminal.
+
+If requests return `None`/`False` or an auth error, check the key first.
+
+## 2. Core API
+
+```python
+from evdspy import get_series, get_series_exp
+
+df = df = get_series("TP.TUKFIY2025.GENEL")         # CPI, all dates since 01-01-2000
+df = get_series("TP.DK.USD.A.YTL", start_date="01-01-2024", end_date="31-12-2024")
+```
+
+### `get_series(...) -> pd.DataFrame`
+
+| Parameter | Default | Notes |
+|---|---|---|
+| `index` | — | One series code, a tuple/list of codes, a multi-line template string, or a datagroup (`bie_...`) |
+| `start_date` | `"01-01-2000"` | **`DD-MM-YYYY`** (day first!). Overridable via env var `START_DATE` |
+| `end_date` | `"01-01-2100"` | **`DD-MM-YYYY`**. Overridable via env var `END_DATE` |
+| `frequency` | `None` (series' native) | `daily`, `business`, `weekly`, `semimonthly`, `monthly`, `quarterly`, `semiannually`, `annually` (or int 1–8) |
+| `formulas` | `None` (level) | `level`, `percentage_change`, `difference`, `year_to_year_percent_change`, `year_to_year_differences`, `percentage_change_compared`, `difference_compared`, `moving_average`, `moving_sum` |
+| `aggregation` | `None` | How to aggregate when converting to a lower frequency: `avg`, `min`, `max`, `first`, `last`, `sum` |
+| `cache` | `False` | `True` caches responses on disk (`~/.cache/evdspy`) to avoid repeat requests |
+| `proxy` / `proxies` | `None` | `"http://host:port"` or `{"http": ..., "https": ...}`. `http_proxy`/`https_proxy` in `.env` also work |
+| `no_proxy` | `False` | `True` bypasses any configured proxy |
+| `api_key` | `None` | See section 1 |
+| `debug` | `False` | `True` does a **dry run**: builds the request and returns the request config, no network call |
+
+Returned DataFrame — **the shape changes with the parameters**, so don't hard-code column names:
+
+- one float column per series, named by its code with dots (e.g. `TP.TUKFIY2025.GENEL`);
+- with `formulas`, the column gets the formula number as a suffix: `TP.TUKFIY2025.GENEL-3`
+  (`year_to_year_percent_change` → `-3`, `percentage_change` → `-1`, … full list in section 4);
+- the date column is named **`Tarih`** for plain requests, but **`index`** when
+  `frequency`/`formulas`/`aggregation` are set;
+- dates come back as strings in different formats (`"2025-12"` monthly, `"01-12-2025"`
+  with `frequency`) or as datetimes (weekly/daily);
+- weekly data has an extra `YEARWEEK` column.
+
+To get a clean, datetime-indexed frame every time, use the `tidy` helper in section 6.
+
+### `get_series_exp(...) -> Result`
+
+Same parameters as `get_series` plus `meta_cache: bool = False`. Returns data **and** metadata:
+
+```python
+res = get_series_exp("TP.TUKFIY2025.GENEL", cache=True, start_date="01-01-2024")
+res.data        # pd.DataFrame — same as get_series
+res.metadata    # pd.DataFrame — series name, unit, frequency, source, etc.
+res.to_excel("cpi.xlsx")   # 2 sheets: main_data, metadata  (alias: res.write)
+```
+
+Use `get_series_exp` when the user needs series names/units/descriptions, or when you need to
+explain what a code means.
+
+### Other helpers
+
+```python
+from evdspy import clear_cache, default_start_date_fnc, default_end_date_fnc
+clear_cache()   # wipe ~/.cache/evdspy so the next cached call re-downloads
+```
+
+CLI (installed as `evdspy`): `evdspy help`, `evdspy save`, `evdspy menu` (interactive menu),
+`evdspy setup`, `evdspy create series`, `evdspy get`.
+
+## 3. Ways to pass `index`
+
+```python
+# single code
+get_series("TP.DK.USD.A.YTL")
+
+# several codes -> one DataFrame, one column each
+get_series(("TP.DK.USD.A.YTL", "TP.DK.EUR.A.YTL"))
+
+# template string: one code per line, '#' comments allowed, blank lines ignored
+template = """
+TP.TUKFIY2025.GENEL  # CPI (2025=100)
+TP.ENFBEK.PKA12ENF   # 12-month-ahead inflation expectation, market participants
+TP.ENFBEK.IYA12ENF   # 12-month-ahead inflation expectation, real sector
+"""
+get_series(template, frequency="monthly")
+
+# datagroup (whole table) — codes starting with "bie_"
+get_series_exp("bie_enfbek", start_date="01-01-2015")
+```
+
+Normalisation done for you: series codes are upper-cased and `_` → `.` (so `tp_dk_usd_a_ytl` works);
+datagroup codes (`bie_...`) are kept as written.
+
+## 4. Frequency, formulas, aggregation — rules that bite
+
+- **Unknown `frequency` strings silently fall back to `daily`.** Use only the exact names above.
+  `"yearly"`/`"annual"` → use `"annually"` (`"annual"` also accepted). `"quarter"` is wrong; use `"quarterly"`.
+- `formulas` and `aggregation` are **per series**:
+  - a single string → applied to every series;
+  - a tuple → must have **exactly one entry per series**, in the same order.
+  ```python
+  get_series(("TP.TUKFIY2025.GENEL", "TP.DK.USD.A.YTL"),
+             frequency="monthly",
+             formulas=("year_to_year_percent_change", "level"),
+             aggregation=("last", "avg"))
+  ```
+- Formula numbers (they show up as column suffixes): `level`=0, `percentage_change`=1,
+  `difference`=2, `year_to_year_percent_change`=3, `year_to_year_differences`=4,
+  `percentage_change_compared`=5 (vs. end of previous year), `difference_compared`=6,
+  `moving_average`=7, `moving_sum`=8.
+- When down-sampling (e.g. daily FX → monthly) set `aggregation`: `avg` for rates/prices,
+  `last` for end-of-period stocks, `sum` for flows.
+- Annual (YoY) inflation from the CPI index: `formulas="year_to_year_percent_change"` with `frequency="monthly"`.
+- Weekly series: `get_series` automatically issues a second request if the API truncates the
+  beginning of a long weekly range and concatenates the result.
+
+## 5. Finding series codes
+
+EVDS codes are not guessable. Ways to find them:
+1. Browse https://evds3.tcmb.gov.tr, open a series, copy its code (e.g. `TP.TUKFIY2025.GENEL`).
+2. Call `get_series_exp(code).metadata` to confirm what a code is before relying on it.
+3. Ask the user for the code if unsure — do not invent codes.
+
+Commonly used codes (verified against EVDS metadata, Dec 2026):
+
+| Code | Meaning | Native freq. |
+|---|---|---|
+| `TP.TUKFIY2025.GENEL` | CPI, general index (2025=100) — **current CPI series** | monthly |
+| `TP.FG.J0` | CPI, general index (2003=100) — **archived, ends Jan 2026**; use only for long history | monthly |
+| `TP.DK.USD.A.YTL` | USD/TRY, CBRT buying rate | daily |
+| `TP.DK.EUR.A.YTL` | EUR/TRY, CBRT buying rate | daily |
+| `TP.ENFBEK.PKA12ENF` | 12-month-ahead inflation expectation, market participants survey (%) | monthly |
+| `TP.ENFBEK.IYA12ENF` | 12-month-ahead inflation expectation, real sector (%) | monthly |
+| `TP.AB.TOPLAM` | CBRT official reserves, total (million USD) | weekly |
+| `bie_tukfiy2025` | Datagroup: CPI 2025=100, all sub-indices (~300 columns) | monthly |
+| `bie_enfbek` | Datagroup: inflation expectations | monthly |
+| `bie_abres2` | Datagroup: CBRT reserves (gold, FX, total) | weekly |
+
+EVDS series get **rebased and archived** (metadata name ends with `(Archive)` and data stops).
+If a series' latest data is old, check `get_series_exp(code).metadata["SERIE.NAME.ENG"]` and
+look for the replacement series/datagroup on the EVDS site.
+
+## 6. Recipes
+
+**`tidy` — clean, datetime-indexed frame for analysis or plotting** (pandas ≥ 2.0)
+```python
+import pandas as pd
+
+def tidy(df: pd.DataFrame) -> pd.DataFrame:
+    """Normalise any get_series output: DatetimeIndex named 'date', series columns only."""
+    date_col = "Tarih" if "Tarih" in df.columns else df.columns[0]   # 'Tarih' or 'index'
+    out = df.copy()
+    out[date_col] = pd.to_datetime(out[date_col], format="mixed", dayfirst=True, errors="coerce")
+    out = out.rename(columns={date_col: "date"}).set_index("date")
+    return out.drop(columns=[c for c in ("YEARWEEK", "UNIXTIME") if c in out.columns])
+```
+
+**Annual CPI inflation, monthly, to Excel**
+```python
+from evdspy import get_series
+df = tidy(get_series("TP.TUKFIY2025.GENEL", start_date="01-01-2020", frequency="monthly",
+                     formulas="year_to_year_percent_change", cache=True))
+df = df.rename(columns={"TP.TUKFIY2025.GENEL-3": "cpi_yoy"}).dropna()
+df.to_excel("cpi_yoy.xlsx")
+```
+
+**Monthly average USD/TRY and EUR/TRY**
+```python
+df = tidy(get_series(("TP.DK.USD.A.YTL", "TP.DK.EUR.A.YTL"),
+                     start_date="01-01-2020", frequency="monthly", aggregation="avg"))
+```
+
+**Data + metadata for several tables**
+```python
+for group in ("bie_enfbek", "bie_abres2"):
+    res = get_series_exp(group, cache=True, start_date="01-01-2015")
+    res.to_excel(f"{group}.xlsx")
+```
+
+**Check the request without hitting the API**
+```python
+cfg = get_series("TP.TUKFIY2025.GENEL", frequency="monthly", debug=True)  # prints the URL
+```
+
+## 7. Troubleshooting
+
+| Symptom | Likely cause / fix |
+|---|---|
+| Returns `None`/`False`, or no data | Missing/invalid API key (section 1); wrong series code; date range with no data |
+| Series stops at an old date | Series was archived/rebased — see section 5 |
+| Empty or unexpected dates | Dates given as `YYYY-MM-DD` or `MM-DD-YYYY` — must be `DD-MM-YYYY` |
+| Data is daily when monthly was expected | Misspelled `frequency` (falls back to daily) |
+| `AssertionError` | `formulas`/`aggregation` tuple length ≠ number of series |
+| `KeyError: 'Tarih'` or a series code | Date column is `index` when frequency/formulas/aggregation are set; formula columns have a `-N` suffix — use `tidy()` |
+| Latest months are `NaN` for some series | Series are published with different lags; `dropna()` per column, not across all |
+| Stale numbers | `cache=True` served an old response — rerun with `cache=False` or call `clear_cache()` |
+| Timeouts behind corporate network | Pass `proxy=`/`proxies=` or set `http_proxy`/`https_proxy` in `.env` |
+
+## 8. Guidance for the agent
+
+- Prefer `cache=True` during exploratory/iterative work to avoid hammering the API.
+- Always pass dates as `DD-MM-YYYY` strings.
+- Never print, log, or commit the user's API key; read it from `.env`/environment.
+- When the user describes data in words ("Turkish core inflation", "policy rate"), look up or ask
+  for the exact EVDS code instead of guessing; confirm via `get_series_exp(...).metadata`.
+- Related projects by the same author: `evdschat` (natural-language/RAG layer on top of evdspy),
+  `evdscpp` (C++ client).
