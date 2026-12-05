@@ -26,3 +26,12 @@ def test_valid_key():
     assert ApikeyClass().set_api_key_filetype(value="thatisfromFile") == "thatisfromFile", "get api key did not work"
     ApikeyClass().now_testing_is_key_is_valid = "thisisValid"
     # assert ApikeyClass().get_valid_api_key() == "thisisValid", "get thisisValid  key did not work"
+
+def test_ui_launch_explains_python_requirement(monkeypatch, capsys):
+    """On Python < 3.11 (no Streamlit), `evdspy ui` prints a clear message instead of crashing."""
+    import evdspy.ui as ui_mod
+
+    monkeypatch.setattr(ui_mod.sys, "version_info", (3, 10, 14))
+    assert "Python 3.11" in ui_mod.unavailable_reason()
+    assert ui_mod.launch() == 1
+    assert "Python 3.11" in capsys.readouterr().err

@@ -4,7 +4,11 @@ All notable changes to `evdspy` are documented in this file.
 
 ## [Unreleased]
 
-## [2.4.0] - 2026-12-05
+## [2.4.1] - 2026-12-05
+
+- **Python 3.10 install fixed**: Streamlit 1.66+ requires Python 3.11, so v2.4.0 could not be installed on Python 3.10 and was never published. Streamlit is now installed automatically on Python 3.11+ only (`python_version >= "3.11"` marker). On Python 3.10 the library works as before and `evdspy ui` prints a clear "needs Python 3.11+" message.
+
+## [2.4.0] - 2026-12-05 (not published)
 
 - **Streamlit web app (`evdspy ui`)**: New browser app (also `evdspy.ui()`) with **Search**, **Browse** (category → datagroup → series), **Fetch** (interactive chart, data/metadata tables, CSV and Excel downloads, copyable `get_series_exp(...)` code), and **Settings** (masked API key status, session key or save to `.env` after validating with EVDS, cache size and clear, version). A sidebar basket collects codes across pages. A minimal light theme ships with the package. `streamlit>=1.68.0` is now a required dependency. The terminal `menu()` gains an **Open web app** entry.
 - **Basket redesign**: The sidebar basket is now a compact table of series names and codes with per-row remove buttons, a **Fetch N series** shortcut, and **Clear basket**. Search and Browse tables show an **In basket** tick, and gain **Add all N series** plus, on Browse, **Add `bie_...` as one code** for whole datagroups.

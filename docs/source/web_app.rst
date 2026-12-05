@@ -142,6 +142,9 @@ The sidebar basket collects series and datagroups across pages, showing each ite
 Notes
 -----
 
+* The app needs **Python 3.11 or newer**, because Streamlit no longer supports
+  Python 3.10. On 3.10, Streamlit is not installed and ``evdspy ui`` explains this;
+  the rest of evdspy works as usual.
 * The app runs locally. Your key is only sent to EVDS.
 * Catalog lookups are cached for an hour and fetched data for 15 minutes, on top
   of evdspy's own disk cache. Use **Settings → Clear cache** to force fresh data.

@@ -33,7 +33,7 @@ evdspy ui        # search, chart and export EVDS series in your browser
 pip install -U evdspy
 ```
 
-Requires **Python 3.10+**.
+Requires **Python 3.10+**. The web app (`evdspy ui`) needs **Python 3.11+**, because Streamlit no longer supports 3.10; everything else works on 3.10.
 
 ---
 
@@ -45,7 +45,7 @@ The fastest way to find the right series code and see the data:
 evdspy ui
 ```
 
-This opens a local web app (built with Streamlit) at `http://localhost:8501`. Prefer Python? `from evdspy import ui; ui()` does the same.
+This opens a local web app (built with Streamlit, Python 3.11+) at `http://localhost:8501`. Prefer Python? `from evdspy import ui; ui()` does the same.
 
 **A typical session:**
 

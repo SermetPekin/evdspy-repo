@@ -5,9 +5,12 @@ from unittest.mock import patch
 
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
-from evdspy.ui import APP_PATH, helpers
+# The web app needs Streamlit, which is only installed on Python 3.11+.
+pytest.importorskip("streamlit")
+from streamlit.testing.v1 import AppTest  # noqa: E402
+
+from evdspy.ui import APP_PATH, helpers  # noqa: E402
 
 DATA = pd.DataFrame(
     {
