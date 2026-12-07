@@ -2,6 +2,12 @@
 
 All notable changes to `evdspy` are documented in this file.
 
+## [2.5.1] - 2026-12-07
+
+- **Restored Streamlit web explorer (`evdspy ui` / `evdspy app`)**: Restored `evdspy/ui/` with `streamlit>=1.68.0` required on Python 3.11+ (while keeping all legacy `.cfg`, terminal `menu()`, `rich`, and pickle-cache removals from `v2.5.0`).
+- **Identical `ui` and `app` aliases**: Both `evdspy ui` and `evdspy app` (and `evdspy.ui()` / `evdspy.app()` in Python) launch the exact same Streamlit explorer and accept `--port` plus any extra Streamlit flags.
+- **Zero legacy coupling in `evdspy/ui`**: Inlined `.env` saving in `evdspy/ui/helpers.py` and made `evdspy.ui` a callable module so `from evdspy import ui` and `from evdspy.ui import helpers` never shadow each other.
+
 ## [2.5.0] - 2026-12-07
 
 - **Pure, zero-side-effect EVDS3 Python SDK**: Focused `evdspy` strictly on being a lightweight, MIT-licensed EVDS3 data & metadata client with zero working-directory side effects.

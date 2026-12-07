@@ -48,7 +48,7 @@ jobs:
         run: |
           python -m pip install pytest
           python -m pip install .
-          pytest -v -m "not live" evdspy/EVDSlocal/tests/test_frequency.py evdspy/EVDSlocal/tests/test_v220_improvements.py evdspy/EVDSlocal/tests/test_multifreq_edge_cases.py evdspy/EVDSlocal/tests/test_v230_features.py evdspy/EVDSlocal/tests/test_packaging_and_runtime.py
+          pytest -v -m "not live" evdspy/EVDSlocal/tests/test_frequency.py evdspy/EVDSlocal/tests/test_get_proxies_env.py evdspy/EVDSlocal/tests/test_v220_improvements.py evdspy/EVDSlocal/tests/test_multifreq_edge_cases.py evdspy/EVDSlocal/tests/test_v230_features.py evdspy/EVDSlocal/tests/test_packaging_and_runtime.py evdspy/EVDSlocal/tests/test_ui_app.py
       - name: Run live EVDS integration tests
         if: runner.os == 'Linux' && matrix.python-version == '3.15'
         env:

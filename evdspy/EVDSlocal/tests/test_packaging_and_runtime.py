@@ -133,7 +133,11 @@ def test_pyproject_version_and_dependency_hygiene():
         runtime_deps = poetry["dependencies"]
         assert "pytest" not in runtime_deps, "pytest must be a dev dependency, not a runtime dependency"
         assert "rich" not in runtime_deps, "rich is no longer needed by the pure SDK"
-        assert "streamlit" not in runtime_deps, "streamlit belongs in evdschat, not the pure SDK"
+        assert "streamlit" in runtime_deps, "streamlit should be declared for evdspy ui / evdspy app (py3.11+)"
+        st_spec = runtime_deps["streamlit"]
+        assert isinstance(st_spec, dict) and "3.11" in st_spec.get("python", ""), (
+            "streamlit must be restricted to Python 3.11+ so Python 3.10 installs succeed"
+        )
         assert "3.10" in runtime_deps["python"]
         assert "dev-dependencies" not in poetry, "Use Poetry 2.x [tool.poetry.group.dev.dependencies]"
         assert "pytest" in poetry["group"]["dev"]["dependencies"]
@@ -148,7 +152,7 @@ def test_pyproject_version_and_dependency_hygiene():
         deps_section = raw.split("[tool.poetry.dependencies]", 1)[1].split("[tool.poetry.", 1)[0]
         assert "\npytest" not in deps_section
         assert "\nrich" not in deps_section
-        assert "\nstreamlit" not in deps_section
+        assert "\nstreamlit" in deps_section and ">=3.11" in deps_section
 
     assert (REPO_ROOT / "evdspy" / "py.typed").is_file(), "PEP 561 py.typed marker must exist"
 
@@ -165,3 +169,32 @@ assert console_main(["version"]) == 0
     proc = _run_python(code, cwd=tmp_path)
     assert proc.returncode == 0, f"stderr:\n{proc.stderr}"
     assert list(tmp_path.iterdir()) == []
+
+
+def test_ui_and_app_aliases_behave_identically(monkeypatch):
+    import evdspy
+    import evdspy.ui as ui_mod
+
+    calls = []
+
+    def fake_launch(port=None, extra_args=()):
+        calls.append((port, tuple(extra_args)))
+        return 0
+
+    monkeypatch.setattr(ui_mod, "launch", fake_launch)
+
+    assert evdspy.console_main(["ui"]) == 0
+    assert evdspy.console_main(["app"]) == 0
+    assert evdspy.console_main(["ui", "--port", "8600", "--server.headless", "true"]) == 0
+    assert evdspy.console_main(["app", "--port", "8600", "--server.headless", "true"]) == 0
+    assert evdspy.ui(port=8700, extra_args=("--browser.gatherUsageStats=false",)) == 0
+    assert evdspy.app(port=8700, extra_args=("--browser.gatherUsageStats=false",)) == 0
+
+    assert calls == [
+        (None, ()),
+        (None, ()),
+        (8600, ("--server.headless", "true")),
+        (8600, ("--server.headless", "true")),
+        (8700, ("--browser.gatherUsageStats=false",)),
+        (8700, ("--browser.gatherUsageStats=false",)),
+    ]

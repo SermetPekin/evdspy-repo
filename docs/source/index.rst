@@ -6,6 +6,7 @@ Welcome to evdspy's documentation!
    :caption: Contents:
 
    home
+   web_app
    api_key
    get_series
    get_series_exp

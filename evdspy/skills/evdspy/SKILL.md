@@ -103,7 +103,7 @@ from evdspy import clear_cache, default_start_date_fnc, default_end_date_fnc
 clear_cache()   # wipe ~/.cache/evdspy so the next cached call re-downloads
 ```
 
-CLI (installed as `evdspy`): `evdspy --version`, `evdspy clear-cache`, `evdspy help`.
+CLI (installed as `evdspy`): `evdspy ui` / `evdspy app` (Streamlit explorer, Python 3.11+), `evdspy --version`, `evdspy clear-cache`, `evdspy help`.
 
 ## 3. Ways to pass `index`
 
@@ -170,9 +170,10 @@ datagroup codes (`bie_...`) are kept as written.
 
 EVDS codes are not guessable. Ways to find them:
 1. Search directly in Python (evdspy ≥ 2.3.0): `get_categories()`, `get_datagroups(category_id=...)`, `search_datagroups("consumer price")`, `search_series("usd", datagroup="bie_dkdovytl")`.
-2. Browse https://evds3.tcmb.gov.tr, open a series, copy its code (e.g. `TP.TUKFIY2025.GENEL`).
-3. Call `get_metadata(code)` (evdspy ≥ 2.2.0; or `get_series_exp(code).metadata`) to confirm what a code is before relying on it.
-4. Ask the user for the code if unsure — do not invent codes.
+2. Suggest the user run `evdspy ui` (or `evdspy app`) to search/browse codes interactively (it also generates the matching Python code).
+3. Browse https://evds3.tcmb.gov.tr, open a series, copy its code (e.g. `TP.TUKFIY2025.GENEL`).
+4. Call `get_metadata(code)` (evdspy ≥ 2.2.0; or `get_series_exp(code).metadata`) to confirm what a code is before relying on it.
+5. Ask the user for the code if unsure — do not invent codes.
 
 Commonly used codes (verified against EVDS metadata, Dec 2026):
 

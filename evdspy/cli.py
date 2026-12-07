@@ -1,4 +1,4 @@
-"""Minimal stdlib-only command-line interface for evdspy."""
+"""Command-line interface for evdspy."""
 
 from __future__ import annotations
 
@@ -13,8 +13,9 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="evdspy",
         description=(
-            "evdspy — Lightweight Python SDK for CBRT EVDS3 data & metadata. "
-            "For an interactive UI, formula playground, or AI-guided discovery, "
+            "evdspy — Python SDK & Streamlit explorer for CBRT EVDS3 data and metadata. "
+            "Run `evdspy ui` or `evdspy app` to open the web explorer. "
+            "For Formula DSL, seasonal adjustment, and AI + TCMB MCP discovery, "
             "see evdschat (https://github.com/SermetPekin/evdschat)."
         ),
     )
@@ -25,15 +26,36 @@ def _build_parser() -> argparse.ArgumentParser:
         version=f"evdspy {__version__}",
     )
     sub = parser.add_subparsers(dest="command")
+    ui_parser = sub.add_parser(
+        "ui",
+        aliases=["app"],
+        help="Launch the local Streamlit EVDS3 explorer (aliases: ui, app).",
+    )
+    ui_parser.add_argument(
+        "--port",
+        type=int,
+        default=None,
+        help="Port for the Streamlit server (default: 8501).",
+    )
     sub.add_parser("version", help="Print the installed evdspy version.")
     sub.add_parser("clear-cache", help="Clear cached EVDS3 JSON responses (~/.cache/evdspy).")
-    sub.add_parser("help", help="Show CLI usage and Python quickstart.")
+    sub.add_parser("help", help="Show CLI usage.")
     return parser
 
 
 def console_main(argv: Optional[Sequence[str]] = None) -> int:
     parser = _build_parser()
-    args = parser.parse_args(list(argv) if argv is not None else None)
+    raw_args = list(argv) if argv is not None else None
+    args, extra = parser.parse_known_args(raw_args)
+
+    if args.command in ("ui", "app"):
+        from evdspy.ui import launch
+
+        return launch(port=args.port, extra_args=extra)
+
+    if extra:
+        # Let argparse report unrecognized arguments for non-UI commands.
+        parser.parse_args(raw_args)
 
     if args.command == "version":
         print(f"evdspy {__version__}")
