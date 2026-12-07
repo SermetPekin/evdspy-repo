@@ -3,8 +3,8 @@
 
 [tool.poetry]
 name = "evdspy"
-version = "2.4.1"
-description = "A versatile interface for the 'EDDS' (EVDS) API of the Central Bank of the Republic of Türkiye (https://evds3.tcmb.gov.tr/dokumanlar). This package allows users to easily access and manage economic data through a Streamlit web app (`evdspy ui`) and a terminal menu. It features a robust caching mechanism to enhance the efficiency of data requests by storing frequently accessed data for selected periods. Required API keys can be obtained by registering on the EVDS website."
+version = "2.5.0"
+description = "Lightweight Python SDK for the Central Bank of the Republic of Türkiye (CBRT) EVDS3 API (https://evds3.tcmb.gov.tr/dokumanlar). Provides automatic pagination, period-start date parsing, metadata & catalog discovery, connection pooling with retries, and UTF-8 JSON caching."
 authors = ["Sermet Pekin <sermet.pekin@gmail.com>"]
 license = "MIT"
 readme = "README.md"
@@ -29,12 +29,9 @@ classifiers = [
 python = "^3.10"
 pandas = ">1.5.0"
 openpyxl = ">3.0.10"
-rich = ">=12.5.1"
 requests = ">=2.28.1"
 python-dotenv = ">=1.0.0"
 urllib3 = ">=2.6.0"
-# The web app (`evdspy ui`) needs Streamlit 1.66+, which requires Python 3.11+.
-streamlit = { version = ">=1.68.0", python = ">=3.11" }
 
 [tool.poetry.group.dev.dependencies]
 pytest = ">=7.0.0"

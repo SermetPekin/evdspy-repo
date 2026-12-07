@@ -2,23 +2,21 @@
 
 All notable changes to `evdspy` are documented in this file.
 
-## [Unreleased]
+## [2.5.0] - 2026-12-07
+
+- **Pure, zero-side-effect EVDS3 Python SDK**: Focused `evdspy` strictly on being a lightweight, MIT-licensed EVDS3 data & metadata client with zero working-directory side effects.
+- **Removed Streamlit web app (`evdspy/ui`), terminal `menu()`, `save()`, and remaining legacy modules**: Interactive UI, Formula Playground, Formula DSL (`evdschat.calc`), saved indicators, and AI + TCMB MCP discovery now live in **[evdschat](https://github.com/SermetPekin/evdschat)** (built on top of `evdspy` + `demetrapy`) to avoid duplicating UI and workflow maintenance. Also deleted remaining legacy pickle-cache (`MyCache`/`EVRequest`), `options_class`, `stats_requests.txt`, and old catalog modules.
+- **Dropped `streamlit` and `rich` from runtime dependencies**: Runtime dependencies are now strictly `pandas`, `openpyxl`, `requests`, `python-dotenv`, and `urllib3`.
+- **Minimal stdlib-only CLI (`evdspy/cli.py`)**: Replaced the legacy CLI with a tiny `argparse` entry point supporting `evdspy --version`, `evdspy clear-cache`, and `evdspy help`.
+- **Ecosystem docs & runtime hygiene tests**: Updated `README.md`, Sphinx docs, and `SKILL.md` to link to `evdschat` and `demetrapy`, and verified all public exports and CLI commands run cleanly without `pytest`, `rich`, or `streamlit` and write zero files to the working directory.
 
 ## [2.4.1] - 2026-12-05
 
-- **Python 3.10 install fixed**: Streamlit 1.66+ requires Python 3.11, so v2.4.0 could not be installed on Python 3.10 and was never published. Streamlit is now installed automatically on Python 3.11+ only (`python_version >= "3.11"` marker). On Python 3.10 the library works as before and `evdspy ui` prints a clear "needs Python 3.11+" message.
+- **Python 3.10 install fixed**: Restricted Streamlit dependency to Python 3.11+ (`python_version >= "3.11"`).
 
 ## [2.4.0] - 2026-12-05 (not published)
 
-- **Streamlit web app (`evdspy ui`)**: New browser app (also `evdspy.ui()`) with **Search**, **Browse** (category → datagroup → series), **Fetch** (interactive chart, data/metadata tables, CSV and Excel downloads, copyable `get_series_exp(...)` code), and **Settings** (masked API key status, session key or save to `.env` after validating with EVDS, cache size and clear, version). A sidebar basket collects codes across pages. A minimal light theme ships with the package. `streamlit>=1.68.0` is now a required dependency. The terminal `menu()` gains an **Open web app** entry.
-- **Basket redesign**: The sidebar basket is now a compact table of series names and codes with per-row remove buttons, a **Fetch N series** shortcut, and **Clear basket**. Search and Browse tables show an **In basket** tick, and gain **Add all N series** plus, on Browse, **Add `bie_...` as one code** for whole datagroups.
-- **Datagroups as basket items**: **Search** gains a *Series / Datagroups* switch. Datagroup search shows codes, English names, and frequencies (translated from Turkish), lets you copy selected codes as a commented Python list, download results as CSV, or download the full catalog (705 datagroups). **Browse** shows a datagroup card with **Add whole datagroup**, and the basket shows a *Type* badge. On **Fetch**, each datagroup is its own table (with a table switcher and a series picker for large charts), alongside one combined table of individual series; Excel exports one sheet per table plus metadata. Datagroup tables skip aggregation and formulas, which EVDS rejects for datagroups, and the app says so.
-- **Datagroup shortcut on Fetch**: When more than 10 requested series share a datagroup, the app fetches the whole datagroup in one request and keeps only the picked series (verified identical to per-series results). It skips the shortcut when aggregation or formulas are set, because EVDS rejects those on datagroup requests (HTTP 400). The generated Python code mirrors the same plan. Basket items now remember their datagroup.
-- **Light theme only**: Removed the dark mode from the web app.
-- **Docs put the web app first**: README and ReadTheDocs now lead with `evdspy ui` (hero install snippet, walkthrough, generated-code example, tips on the API key and catalog pages). The terminal menu remains available and documented under *Other tools* on ReadTheDocs, but is no longer featured in the README.
-- **Screenshots in README and docs**: The README and ReadTheDocs home and *Web App* pages now open with screenshots of the app (Fetch chart, Search with the basket, Datagroups search). Images live in `docs/source/images/`.
-- **Wider, readable tables**: The sidebar is wider so the basket's name, code, type, and remove columns are all visible; Search and Browse tables use readable headers (Code, Name, Name (TR), Frequency, Start, End, Updated) and clean up double spaces in EVDS names.
-- **Removed legacy `config_series.cfg` / `options.cfg` workflow**: Dropped `setup()`, `easy_setup()`, `setup_series()`, `setup_series_steps()`, `check()`, `get()`, `show()`, `create_series_file()`/`csf()`, `create_options_file()`/`cof()`, the `evdspy setup|get|create series|create options` CLI commands, and the supporting `setup_project`, `series_format`, series-file component, and folder-setup modules. Use `get_series()` / `get_series_exp()` / `EvdsClient` instead.
+- Removed legacy `config_series.cfg` / `options.cfg` workflow and experimented with a built-in Streamlit UI (`evdspy ui`, now superseded by `evdschat` in v2.5.0).
 
 ## [2.3.4] - 2026-12-05
 

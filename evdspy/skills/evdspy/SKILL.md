@@ -23,7 +23,6 @@ Pick one. Never hard-code a real key into files you commit.
    ```
 2. **Environment variable** `EVDS_API_KEY` exported in the shell or set via `os.environ`.
 3. **`api_key=` argument** on `get_series(...)`, `get_series_exp(...)`, or `get_metadata(...)`.
-4. **Save once**: `from evdspy import save; save("YourApiKeyHere")` or `evdspy save` in a terminal.
 
 In evdspy ≥ 2.2.0, failures raise typed exceptions (`EvdsAuthError`, `EvdsEmptyDataError`, `EvdsRequestError` — all subclasses of `EvdsError`) instead of returning `None`/`False`.
 
@@ -104,8 +103,7 @@ from evdspy import clear_cache, default_start_date_fnc, default_end_date_fnc
 clear_cache()   # wipe ~/.cache/evdspy so the next cached call re-downloads
 ```
 
-CLI (installed as `evdspy`): `evdspy help`, `evdspy save`, `evdspy menu` (interactive terminal menu),
-`evdspy ui` (Streamlit web app: search/browse codes, chart, export CSV/Excel, copy code; also `evdspy.ui()`).
+CLI (installed as `evdspy`): `evdspy --version`, `evdspy clear-cache`, `evdspy help`.
 
 ## 3. Ways to pass `index`
 
@@ -172,10 +170,9 @@ datagroup codes (`bie_...`) are kept as written.
 
 EVDS codes are not guessable. Ways to find them:
 1. Search directly in Python (evdspy ≥ 2.3.0): `get_categories()`, `get_datagroups(category_id=...)`, `search_datagroups("consumer price")`, `search_series("usd", datagroup="bie_dkdovytl")`.
-2. Suggest the user run `evdspy ui` to search/browse codes interactively (it also generates the matching Python code).
-3. Browse https://evds3.tcmb.gov.tr, open a series, copy its code (e.g. `TP.TUKFIY2025.GENEL`).
-4. Call `get_metadata(code)` (evdspy ≥ 2.2.0; or `get_series_exp(code).metadata`) to confirm what a code is before relying on it.
-5. Ask the user for the code if unsure — do not invent codes.
+2. Browse https://evds3.tcmb.gov.tr, open a series, copy its code (e.g. `TP.TUKFIY2025.GENEL`).
+3. Call `get_metadata(code)` (evdspy ≥ 2.2.0; or `get_series_exp(code).metadata`) to confirm what a code is before relying on it.
+4. Ask the user for the code if unsure — do not invent codes.
 
 Commonly used codes (verified against EVDS metadata, Dec 2026):
 
@@ -276,5 +273,4 @@ cfg = get_series("TP.TUKFIY2025.GENEL", frequency="monthly", debug=True)  # prin
 - Never print, log, or commit the user's API key; read it from `.env`/environment.
 - When the user describes data in words ("Turkish core inflation", "policy rate"), look up or ask
   for the exact EVDS code instead of guessing; confirm via `get_metadata(code)`.
-- Related projects by the same author: `evdschat` (natural-language/RAG layer on top of evdspy),
-  `evdscpp` (C++ client).
+- Related projects by the same author: `evdschat` (Formula DSL, interactive Formula Playground, saved indicators, and AI + TCMB MCP discovery built on top of `evdspy` and `demetrapy`), `demetrapy` (JDemetra+ seasonal adjustment), and `evdscpp` (C++ client).

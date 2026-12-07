@@ -1,5 +1,3 @@
-
-# ------------------------------------------------------------------------------
 import inspect
 import logging
 import time
@@ -7,15 +5,8 @@ from typing import Optional
 
 import requests
 
-from evdspy.EVDSlocal.utils.utils_general import *
-from evdspy.EVDSlocal.requests_.my_cache import MyCache
-from evdspy.EVDSlocal.messages.error_classes import *
-from evdspy.EVDSlocal.config.apikey_class import *
-from evdspy.EVDSlocal.config.config import config
-from evdspy.EVDSlocal.stats.save_stats_of_requests import *
-from evdspy.EVDSlocal.requests_.mock_req import *
+from evdspy.EVDSlocal.config.apikey_class import ApikeyClass
 
-# ------------------------------------------------------------------------------
 logger = logging.getLogger("evdspy.http")
 
 DEFAULT_TIMEOUT: float = 30.0
@@ -25,9 +16,6 @@ RETRYABLE_STATUS_CODES = frozenset({429, 502, 503, 504})
 
 _ORIGINAL_REQUESTS_GET = requests.get
 _DEFAULT_SESSION: Optional[requests.Session] = None
-
-m_cache = MyCache()
-CANCEL_REQUEST_TEMP = config.cancel_request_temp
 
 
 def get_default_session() -> requests.Session:
@@ -155,9 +143,6 @@ class RealRequest(object):
         return self._request_with_retry(headers=None)
 
     def request(self) -> requests.Response:
-        if config.current_mode_is_test and not config.temp_cancel_mock_request:
-            """ pytest will get this mock response object"""
-            return mock_request(self.url, self.proxies)
         if self.proxies is None:
             return self.request_no_proxy()
         return self.request_proxy()
@@ -174,9 +159,6 @@ class RealRequestWithParam(RealRequest):
         return self._request_with_retry(headers=self.get_header())
 
     def request(self) -> requests.Response:
-        if config.current_mode_is_test and not config.temp_cancel_mock_request:
-            """ pytest will get this mock response object"""
-            return mock_request(self.url, self.proxies)
         if self.proxies is None:
             return self.request_no_proxy()
         return self.request_proxy()

@@ -1,3 +1,0 @@
-
-""" Test Options """
-verbose = False

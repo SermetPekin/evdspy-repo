@@ -53,10 +53,6 @@ def _clear_stored_keys(monkeypatch):
     """Ensure ApikeyClass has no leftover runtime/file keys and test fallback is disabled."""
     monkeypatch.delenv("EVDS_API_KEY", raising=False)
     monkeypatch.setattr("evdspy.EVDSlocal.config.dotenv.load_env", lambda verbose=False: None)
-    monkeypatch.setattr(
-        "evdspy.EVDSlocal.initial_setup.api_key_save.get_api_key_from_file_improved",
-        lambda: False,
-    )
     ak = ApikeyClass()
     monkeypatch.setattr(ak.APIKEYDict.runtime_apikey, "value", False)
     monkeypatch.setattr(ak.APIKEYDict.from_file_apikey, "value", False)
@@ -592,12 +588,26 @@ def test_package_version_and_clean_exports():
         "EvdsEmptyDataError",
         "EvdsRequestError",
         "clear_cache",
-        "save",
-        "menu",
         "console_main",
     ):
         assert name in evdspy.__all__
         assert hasattr(evdspy, name)
+
+    for removed in (
+        "menu",
+        "save",
+        "setup",
+        "easy_setup",
+        "create_series_file",
+        "create_options_file",
+        "csf",
+        "cof",
+        "get",
+        "check",
+        "show",
+    ):
+        assert removed not in evdspy.__all__
+        assert not hasattr(evdspy, removed)
 
     exported = set(dir(evdspy))
     for leaked in ("os", "sys", "Path", "Optional", "TypeVar", "DEGUB_NOTICE", "test_get_series2", "Args", "stack"):

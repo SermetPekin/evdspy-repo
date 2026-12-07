@@ -1,8 +1,8 @@
-"""Packaging, clean-runtime, .env isolation, and security-hygiene tests.
+"""Packaging, clean-runtime, .env isolation, and zero-side-effect tests.
 
 These tests run in isolated subprocesses so they catch issues that in-process
-pytest suites miss (e.g. accidental runtime imports of pytest, broken lazy
-exports, .env loading in fresh directories, or unwanted APIKEY_FOLDER creation).
+pytest suites miss (e.g. accidental runtime imports of pytest or rich,
+.env loading in fresh directories, or unwanted CWD file creation).
 """
 
 import os
@@ -19,16 +19,9 @@ except ModuleNotFoundError:
     except ModuleNotFoundError:
         tomllib = None  # type: ignore[assignment]
 
-import pytest
-
 import evdspy
 from evdspy import __version__
 from evdspy.EVDSlocal.config.config import config
-from evdspy.EVDSlocal.initial_setup.api_key_save import (
-    get_api_key_from_file_improved,
-    save_api_key_to_file,
-)
-from evdspy.EVDSlocal.requests_.lower_energy import apikey_works
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -52,24 +45,28 @@ def _run_python(code: str, cwd: Path, env_overrides=None) -> subprocess.Complete
     )
 
 
-def test_every_public_export_imports_without_pytest(tmp_path):
-    """No runtime module may depend on pytest being installed."""
+def test_every_public_export_imports_without_pytest_or_rich(tmp_path):
+    """No runtime module may depend on pytest, rich, or streamlit, nor write files to CWD."""
     code = """
 import sys
 sys.modules["pytest"] = None
+sys.modules["rich"] = None
+sys.modules["streamlit"] = None
 
 import evdspy
 for name in evdspy.__all__:
     obj = getattr(evdspy, name)
     assert obj is not None, f"Export {name} is None"
 
-# Exercise dry-run request path without pytest
+# Exercise dry-run request path without pytest or rich
 cfg = evdspy.get_series("TP.DK.USD.A.YTL", start_date="2024-01-01", frequency="month", debug=True)
 assert cfg.frequency == "monthly"
 assert cfg.start_date == "01-01-2024"
 """
     proc = _run_python(code, cwd=tmp_path)
     assert proc.returncode == 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+    # Importing and using evdspy must never litter the user's working directory
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_fresh_process_auto_loads_dotenv_from_cwd_and_parent(tmp_path):
@@ -81,6 +78,7 @@ def test_fresh_process_auto_loads_dotenv_from_cwd_and_parent(tmp_path):
     code = """
 import sys
 sys.modules["pytest"] = None
+sys.modules["rich"] = None
 from evdspy.EVDSlocal.index_requests.user_requests.Api_requester import _resolve_api_key_lazily
 assert _resolve_api_key_lazily(check=True) == "DOTENV_AUTO_KEY_99"
 """
@@ -94,6 +92,7 @@ def test_fresh_process_without_key_raises_evds_auth_error(tmp_path):
     code = """
 import sys
 sys.modules["pytest"] = None
+sys.modules["rich"] = None
 from evdspy import get_series, EvdsAuthError
 try:
     get_series("TP.DK.USD.A.YTL")
@@ -103,6 +102,7 @@ except EvdsAuthError:
 """
     proc = _run_python(code, cwd=tmp_path)
     assert proc.returncode == 0, f"stderr:\n{proc.stderr}"
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_fresh_process_lazy_dotenv_after_import(tmp_path):
@@ -110,7 +110,7 @@ def test_fresh_process_lazy_dotenv_after_import(tmp_path):
     code = """
 import os, sys
 sys.modules["pytest"] = None
-from evdspy import get_series, EvdsAuthError
+sys.modules["rich"] = None
 from evdspy.EVDSlocal.index_requests.user_requests.Api_requester import _resolve_api_key_lazily
 
 assert _resolve_api_key_lazily(check=False) is False
@@ -121,37 +121,8 @@ assert _resolve_api_key_lazily(check=True) == "SET_AFTER_IMPORT_KEY"
     assert proc.returncode == 0, f"stderr:\n{proc.stderr}"
 
 
-def test_save_writes_dotenv_and_never_creates_apikey_folder(monkeypatch, tmp_path):
-    """APIKEY_FOLDER must never be created; save() persists to .env instead."""
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("EVDS_API_KEY", raising=False)
-
-    # Pre-existing unrelated env var must be preserved
-    (tmp_path / ".env").write_text("OTHER_VAR=hello\nEVDS_API_KEY=OLD_KEY\n", encoding="utf-8")
-
-    class _Dummy:
-        def wait(self, n):
-            pass
-
-    saved = save_api_key_to_file(_Dummy(), "NEW_CLEAN_KEY")
-    assert saved == "NEW_CLEAN_KEY"
-    assert os.environ.get("EVDS_API_KEY") == "NEW_CLEAN_KEY"
-    assert get_api_key_from_file_improved() is False
-
-    content = (tmp_path / ".env").read_text(encoding="utf-8")
-    assert "OTHER_VAR=hello" in content
-    assert "EVDS_API_KEY=NEW_CLEAN_KEY" in content
-    assert "OLD_KEY" not in content
-
-    # Also verify apikey_works does not create APIKEY_FOLDER or --Test--
-    assert apikey_works("s1") is True
-    assert apikey_works("f1") is False
-    assert not (tmp_path / "APIKEY_FOLDER").exists()
-    assert not (tmp_path / "--Test--").exists()
-
-
 def test_pyproject_version_and_dependency_hygiene():
-    """Verify pyproject.toml matches __version__ and keeps test tools out of runtime deps."""
+    """Verify pyproject.toml matches __version__ and keeps pytest/rich out of runtime deps."""
     raw = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
     if tomllib is not None:
@@ -161,6 +132,8 @@ def test_pyproject_version_and_dependency_hygiene():
 
         runtime_deps = poetry["dependencies"]
         assert "pytest" not in runtime_deps, "pytest must be a dev dependency, not a runtime dependency"
+        assert "rich" not in runtime_deps, "rich is no longer needed by the pure SDK"
+        assert "streamlit" not in runtime_deps, "streamlit belongs in evdschat, not the pure SDK"
         assert "3.10" in runtime_deps["python"]
         assert "dev-dependencies" not in poetry, "Use Poetry 2.x [tool.poetry.group.dev.dependencies]"
         assert "pytest" in poetry["group"]["dev"]["dependencies"]
@@ -174,17 +147,21 @@ def test_pyproject_version_and_dependency_hygiene():
         assert "Programming Language :: Python :: 3.9" not in raw
         deps_section = raw.split("[tool.poetry.dependencies]", 1)[1].split("[tool.poetry.", 1)[0]
         assert "\npytest" not in deps_section
-
+        assert "\nrich" not in deps_section
+        assert "\nstreamlit" not in deps_section
 
     assert (REPO_ROOT / "evdspy" / "py.typed").is_file(), "PEP 561 py.typed marker must exist"
 
 
-def test_cli_help_runs_cleanly_without_pytest(tmp_path):
+def test_cli_runs_cleanly_without_pytest_or_rich(tmp_path):
     code = """
 import sys
 sys.modules["pytest"] = None
+sys.modules["rich"] = None
 from evdspy import console_main
-console_main(["help"])
+assert console_main(["help"]) == 0
+assert console_main(["version"]) == 0
 """
     proc = _run_python(code, cwd=tmp_path)
     assert proc.returncode == 0, f"stderr:\n{proc.stderr}"
+    assert list(tmp_path.iterdir()) == []

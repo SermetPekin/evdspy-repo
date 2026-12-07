@@ -1,4 +1,4 @@
-from evdspy.EVDSlocal.console.proxy_for_menu import get_proxies_env_helper
+from evdspy.EVDSlocal.index_requests.user_requests.Proxy_manager import get_proxies_env_helper
 
 
 def test_get_proxies_env_helper(capsys):

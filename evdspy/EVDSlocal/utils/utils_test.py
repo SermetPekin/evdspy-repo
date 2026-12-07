@@ -3,7 +3,6 @@ from pathlib import Path
 from typing import Optional, Any
 import pandas as pd
 from .github_actions import GithubActions
-from ..common.files import Read
 from ..config.apikey_class import ApikeyClass
 
 """Globals  """
@@ -84,9 +83,9 @@ def get_api_key_while_testing():
     file_name = get_api_key_file(deep=7)
     if file_name is None:
         return False
-    content = Read(file_name)
+    content = Path(file_name).read_text(encoding="utf-8")
     lines = content.splitlines()
-    line = tuple(line for line in lines if "evds" in line.lower() )
+    line = tuple(line for line in lines if "evds" in line.lower())
     api_key = line[0].split("=")[1]
     return str(api_key).strip()
 

@@ -1,22 +1,9 @@
 from .dotenv import load_env
-from ..common.common_imports import *
 from dataclasses import dataclass
 from typing import Union
 from enum import Enum, auto
 import os
-import traceback
 
-# try :
-#
-#     from dotenv import load_dotenv
-#     load_dotenv()
-# except Exception:
-#
-#     print("""[solution]
-#           $ pip install python-dotenv
-#           """)
-#     traceback.print_exc()
-#     raise ModuleNotFoundError()
 from ..config.config import config
 
 from ..messages.error_classes import ApiKeyNotSetError
@@ -103,20 +90,9 @@ class ApikeyClass(object):
 
     def no_api_msg(self):
         template = """
-        Api Key not set yet.
-        --------------------------------------------
-        how to set api key?
-        --------------------------------------------
-        Option 1 (from console)
-            $ evdspy save
-        Option 2 (python console with menu)
-            python> from evdspy import menu
-            python> menu()
-            Selection 10
-            10 | SAVE API KEY TO FILE
-        Option 3 (python console )
-            python> from evdspy import save
-            python> save()
+        EVDS API key is not set.
+        Set EVDS_API_KEY in your environment or a local .env file,
+        or pass api_key="YOUR_KEY" directly to get_series(...) / EvdsClient(...).
         """
         print(template)
 

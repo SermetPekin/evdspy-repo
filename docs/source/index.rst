@@ -6,7 +6,6 @@ Welcome to evdspy's documentation!
    :caption: Contents:
 
    home
-   web_app
    api_key
    get_series
    get_series_exp
@@ -16,12 +15,6 @@ Welcome to evdspy's documentation!
    clear_cache
    proxy
    examples
-
-.. toctree::
-   :maxdepth: 1
-   :caption: Other tools:
-
-   menu
 
 Indices and tables
 ==================

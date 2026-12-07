@@ -1,6 +1,5 @@
 import pandas as pd
 import typing as t
-from ..common.colors import print_with_failure_style
 from ..components.excel_class import correct_folder
 from .get_series_indexes_utils import parse_evds_dates
 

@@ -53,8 +53,8 @@ def _resolve_api_key_lazily(explicit_api_key: Optional[str] = None, check: bool 
 
     if check:
         raise EvdsAuthError(
-            "EVDS API key is not set. Pass api_key=..., set EVDS_API_KEY in the "
-            "environment or .env file, or call evdspy.save('YOUR_KEY')."
+            "EVDS API key is not set. Pass api_key=... or set EVDS_API_KEY in the "
+            "environment or a local .env file."
         )
     return False
 

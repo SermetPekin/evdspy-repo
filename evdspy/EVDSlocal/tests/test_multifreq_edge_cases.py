@@ -44,10 +44,6 @@ class _FakeResponse(requests.Response):
 def _setup_clean_auth(monkeypatch, api_key: str = "MULTI_FREQ_TEST_KEY"):
     monkeypatch.delenv("EVDS_API_KEY", raising=False)
     monkeypatch.setattr("evdspy.EVDSlocal.config.dotenv.load_env", lambda verbose=False: None)
-    monkeypatch.setattr(
-        "evdspy.EVDSlocal.initial_setup.api_key_save.get_api_key_from_file_improved",
-        lambda: False,
-    )
     ak = ApikeyClass()
     monkeypatch.setattr(ak.APIKEYDict.runtime_apikey, "value", False)
     monkeypatch.setattr(ak.APIKEYDict.from_file_apikey, "value", False)

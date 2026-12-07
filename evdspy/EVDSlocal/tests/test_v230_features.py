@@ -55,10 +55,6 @@ class _FakeResponse(requests.Response):
 def _setup_auth(monkeypatch, key: str = "V230_TEST_API_KEY"):
     monkeypatch.delenv("EVDS_API_KEY", raising=False)
     monkeypatch.setattr("evdspy.EVDSlocal.config.dotenv.load_env", lambda verbose=False: None)
-    monkeypatch.setattr(
-        "evdspy.EVDSlocal.initial_setup.api_key_save.get_api_key_from_file_improved",
-        lambda: False,
-    )
     ak = ApikeyClass()
     monkeypatch.setattr(ak.APIKEYDict.runtime_apikey, "value", False)
     monkeypatch.setattr(ak.APIKEYDict.from_file_apikey, "value", False)
@@ -447,7 +443,7 @@ def test_evds_client_shares_session_and_applies_defaults():
 # ---------------------------------------------------------------------------
 
 
-def test_lazy_imports_and_v230_exports():
+def test_clean_library_exports_without_pytest_or_rich():
     assert isinstance(__version__, str) and __version__.startswith("2.")
     for sym in ("EvdsClient", "get_categories", "get_datagroups", "search_datagroups", "search_series"):
         assert sym in evdspy.__all__
@@ -456,17 +452,15 @@ def test_lazy_imports_and_v230_exports():
     with pytest.raises(AttributeError):
         getattr(evdspy, "definitely_not_an_evdspy_attr")
 
-    # Verify fresh `from evdspy import get_series` works WITHOUT pytest installed
-    # and does NOT eagerly import load_commands_.
+    # Verify fresh `from evdspy import ...` works WITHOUT pytest OR rich installed.
     proc = subprocess.run(
         [
             sys.executable,
             "-c",
             (
-                "import sys; sys.modules['pytest'] = None; "
-                "from evdspy import get_series, get_series_exp, EvdsClient; "
-                "assert 'evdspy.EVDSlocal.initial.load_commands_' not in sys.modules; "
-                "import evdspy; assert callable(evdspy.menu)"
+                "import sys; sys.modules['pytest'] = None; sys.modules['rich'] = None; "
+                "from evdspy import get_series, get_series_exp, get_metadata, EvdsClient, console_main; "
+                "assert callable(console_main)"
             ),
         ],
         capture_output=True,
@@ -582,38 +576,13 @@ def test_result_rename_columns_eng_tr_formula_and_duplicates():
         res.rename_columns(lang="de")
 
 
-def test_menu_maker_loop_error_handling_and_clean_exit(monkeypatch):
-    from evdspy.EVDSlocal.config.config import config as evds_config
-    from evdspy.EVDSlocal.console.menu import MenuItem, MenuMaker
+def test_minimal_cli_commands(capsys):
+    from evdspy import console_main
 
-    monkeypatch.setattr(evds_config, "current_mode_is_test", False)
+    assert console_main(["version"]) == 0
+    assert __version__ in capsys.readouterr().out
 
-    ran = []
-
-    def ok_action():
-        ran.append("ok")
-
-    def failing_action():
-        ran.append("fail")
-        raise RuntimeError("transient error")
-
-    # Sequence: invalid choice -> ok action -> failing action (caught!) -> 'q' to exit
-    inputs = iter(["99", "1", "2", "q"])
-    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
-
-    maker = MenuMaker(
-        menu_items=[
-            MenuItem(ok_action, "Action 1", "Runs cleanly"),
-            MenuItem(failing_action, "Action 2", "Raises error"),
-        ]
-    )
-    maker.display()
-    assert ran == ["ok", "fail"]
-    assert maker.exit_ is True
-
-
-def test_menu_display_builds_evds3_menu_cleanly(monkeypatch):
-    from evdspy import menu
-
-    # Under pytest, config.current_mode_is_test is True so menu() renders the table and returns cleanly
-    menu()
+    assert console_main(["help"]) == 0
+    out = capsys.readouterr().out
+    assert "evdschat" in out
+    assert "clear-cache" in out
