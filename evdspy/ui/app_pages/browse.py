@@ -71,16 +71,19 @@ basket.datagroup_card(
     dg_code, dg_name, helpers.clean_text(dg_row.get("FREQUENCY_STR")), key="browse_add_dg"
 )
 
-try:
-    series = helpers.load_series_list(dg_code, api_key)
-except EvdsError as exc:
-    st.error(str(exc), title="Could not load series list")
-    st.stop()
+with st.spinner(f"Loading series for {dg_code}...", show_time=True):
+    try:
+        series = helpers.load_series_list(dg_code, api_key)
+    except EvdsError as exc:
+        st.error(str(exc), title="Could not load series list")
+        st.stop()
+
+    series_view = helpers.mark_in_basket(series, basket.get())
 
 st.subheader("Series")
 st.caption(f"{len(series)} series in `{dg_code}`. Tick rows to add single series, or add them all.")
 series_event = st.dataframe(
-    helpers.mark_in_basket(series, basket.get()),
+    series_view,
     key=f"series_table_{dg_code}",
     on_select="rerun",
     selection_mode="multi-row",
