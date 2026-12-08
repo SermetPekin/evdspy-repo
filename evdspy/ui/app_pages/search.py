@@ -99,11 +99,12 @@ if not query.strip():
     st.info("Type one or more keywords to search EVDS series.", icon=":material/search:")
     st.stop()
 
-try:
-    results = helpers.run_search(query.strip(), datagroup.strip() or None, api_key)
-except EvdsError as exc:
-    st.error(str(exc), title="EVDS request failed")
-    st.stop()
+with st.spinner("Searching EVDS...", show_time=True):
+    try:
+        results = helpers.run_search(query.strip(), datagroup.strip() or None, api_key)
+    except EvdsError as exc:
+        st.error(str(exc), title="EVDS request failed")
+        st.stop()
 
 if results.empty:
     st.warning(f"No series matched {query!r}.", icon=":material/search_off:")

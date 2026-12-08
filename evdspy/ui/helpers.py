@@ -155,14 +155,20 @@ def clean_text(value) -> str:
 
 def basket_items(df: pd.DataFrame) -> dict[str, dict[str, str]]:
     """``{code: {"name", "datagroup"}}`` for every row of a series table."""
+    if df.empty:
+        return {}
+
+    def column(name: str) -> list[str]:
+        if name not in df.columns:
+            return [""] * len(df)
+        return [clean_text(v) for v in df[name]]
+
     items: dict[str, dict[str, str]] = {}
-    for _, row in df.iterrows():
-        code = clean_text(row.get("SERIE_CODE"))
+    for code, eng, tr, group in zip(
+        column("SERIE_CODE"), column("SERIE_NAME_ENG"), column("SERIE_NAME"), column("DATAGROUP_CODE")
+    ):
         if code:
-            items[code] = {
-                "name": clean_text(row.get("SERIE_NAME_ENG")) or clean_text(row.get("SERIE_NAME")),
-                "datagroup": clean_text(row.get("DATAGROUP_CODE")),
-            }
+            items[code] = {"name": eng or tr, "datagroup": group}
     return items
 
 
@@ -229,7 +235,7 @@ def basket_frame(basket: dict[str, dict[str, str]]) -> pd.DataFrame:
 def mark_in_basket(df: pd.DataFrame, basket: dict, code_col: str = "SERIE_CODE") -> pd.DataFrame:
     """Prepend an ``In basket`` flag column to a series or datagroup table."""
     flagged = df.copy()
-    flagged.insert(0, "In basket", flagged[code_col].map(lambda c: clean_text(c) in basket))
+    flagged.insert(0, "In basket", [clean_text(c) in basket for c in flagged[code_col]])
     return flagged
 
 

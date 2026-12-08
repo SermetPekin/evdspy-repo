@@ -108,11 +108,16 @@ def render_sidebar() -> None:
 
 
 # --------------------------------------------------------------------------- page actions
+def _add_table(table: pd.DataFrame) -> None:
+    add(helpers.basket_items(table))
+
+
 def series_action_bar(table: pd.DataFrame, selected_rows: Sequence[int], key: str) -> None:
     """Buttons to add the selected series or every series in ``table``."""
     selected = helpers.basket_items(table.iloc[list(selected_rows)]) if selected_rows else {}
-    everything = helpers.basket_items(table)
-    new_count = sum(code not in get() for code in everything)
+    total = len(table)
+    in_basket = get()
+    new_count = sum(helpers.clean_text(code) not in in_basket for code in table["SERIE_CODE"])
 
     with st.container(horizontal=True, vertical_alignment="center"):
         st.button(
@@ -125,12 +130,12 @@ def series_action_bar(table: pd.DataFrame, selected_rows: Sequence[int], key: st
             args=(selected,),
         )
         st.button(
-            f"Add all {len(everything)} series",
+            f"Add all {total} series",
             icon=":material/playlist_add:",
             disabled=new_count == 0,
             key=f"{key}_all",
-            on_click=add,
-            args=(everything,),
+            on_click=_add_table,
+            args=(table,),
             help=None if new_count else "Every series here is already in the basket.",
         )
 
