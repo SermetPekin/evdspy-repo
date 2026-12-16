@@ -1,6 +1,8 @@
 from evdspy import get_series, get_series_exp
+from evdspy.EVDSlocal.utils.utils_test import skip_if_not_keyvalid
 
 
+@skip_if_not_keyvalid
 def test_get_proxies_env_helper(capsys):
     index = """
     TP.DK.USD.A

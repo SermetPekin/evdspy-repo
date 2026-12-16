@@ -40,7 +40,7 @@ if pytest is not None:
     )
 
     skip_if_not_keyvalid = pytest.mark.skipif(
-        key_valid(), reason='No Api key Valid provided'
+        not key_valid(), reason='No Api key Valid provided'
     )
 else:
     def _noop_decorator(fn):

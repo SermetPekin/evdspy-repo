@@ -85,7 +85,7 @@ def test_ApiClassWhileTesting(capsys):
 def test_get_series_bridge(capsys):
     with capsys.disabled():
         df = get_series(
-            "bie_gsyhgycf", cache=False, api_key=get_env_api_key(check=True)
+            "bie_gsyhhrccar", cache=False, api_key=get_env_api_key(check=True)
         )
         assert is_df(df)
 
@@ -93,20 +93,14 @@ def test_get_series_bridge(capsys):
 @skip_if_not_keyvalid
 def test_get_diff_series(capsys):
     with capsys.disabled():
-        template = """TP_GSYIH01_GY_CF
-        TP_GSYIH02_GY_CF
-        TP_GSYIH03_GY_CF
-        TP_GSYIH04_GY_CF
-        TP_GSYIH05_GY_CF
-        TP_GSYIH06_GY_CF
-        TP_GSYIH07_GY_CF
-        TP_GSYIH08_GY_CF
-        TP_GSYIH09_GY_CF
-        TP_GSYIH10_GY_CF
-        TP_GSYIH11_GY_CF
-        TP_GSYIH14_GY_CF
-        TP_GSYIH15_GY_CF
-        TP_GSYIH16_GY_CF
+        template = """TP_GSYIH20_BY_B1GQ
+        TP_GSYIH20_BY_P311
+        TP_GSYIH20_BY_P312
+        TP_GSYIH20_BY_P32
+        TP_GSYIH20_BY_P51G
+        TP_GSYIH20_BY_P52
+        TP_GSYIH20_BY_P6
+        TP_GSYIH20_BY_P7
         """
         df = get_series(
             template, debug=False, cache=False, api_key=get_env_api_key(check=True)
@@ -202,7 +196,7 @@ def test_pickles():
 @skip_if_not_keyvalid
 def test_get_series2(capsys):
     with capsys.disabled():
-        df = get_series("TP.ODEMGZS.BDTTOPLAM", cache=False)
+        df = get_series("TP.ODEMGZS.ABD", cache=False)
         assert isinstance(df, pd.DataFrame)
 
 
@@ -233,7 +227,7 @@ def test_get_series(capsys):
         end_date = "01-01-2100"
         cache = True
         df = get_series(
-            index, start_date, end_date, cache, api_key=ApiClassWhileTesting()()
+            index, start_date, end_date, cache=cache, api_key=ApiClassWhileTesting()()
         )
         print(df)
         assert is_df(df)
@@ -328,20 +322,14 @@ def test_mixedcase_get_series(capsys):
 @skip_if_not_keyvalid
 def test_gets_upper(capsys):
     with capsys.disabled():
-        template = """TP_GSYIH01_GY_CF
-                tp_gsyih02_gy_cf
-                tp_gsyih03_gy_cf
-                tp_gsyih04_gy_cf
-                tp_gsyih05_GY_CF
-                TP_GSYIH06_GY_CF
-                TP_GSYIH07_GY_CF
-                TP_GSYIH08_GY_CF
-                TP_GSYIH09_GY_CF
-                TP_GSYIH10_GY_CF
-                TP_GSYIH11_GY_CF
-                TP_GSYIH14_GY_CF
-                TP_GSYIH15_GY_CF
-                TP_GSYIH16_GY_CF
+        template = """TP_GSYIH20_BY_B1GQ
+                tp_gsyih20_by_p311
+                tp_gsyih20_by_P312
+                TP_GSYIH20_BY_p32
+                Tp_Gsyih20_By_P51G
+                TP_GSYIH20_BY_P52
+                TP_GSYIH20_BY_P6
+                TP_GSYIH20_BY_P7
         """
         df = get_series(template)
         assert is_df(df)
