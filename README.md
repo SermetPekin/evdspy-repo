@@ -317,6 +317,10 @@ cp -r "$(python -c 'import evdspy, os; print(os.path.join(os.path.dirname(evdspy
 - **[demetrapy](https://github.com/SermetPekin/demetrapy)** — local JDemetra+ seasonal adjustment (`TRAMO/SEATS` and `X-13ARIMA-SEATS`).
 - **[evdscpp](https://github.com/SermetPekin/evdscpp)** — header-only C++ client for the CBRT EVDS API.
 
+## Contributors
+
+Thank you to [@onuryuksel17](https://github.com/onuryuksel17) for identifying and proposing fixes for Turkish search and test issues.
+
 ## Disclaimer
 
 `evdspy` is an independent open-source project under the MIT License and is **not** affiliated with or endorsed by the Central Bank of the Republic of Türkiye (CBRT / TCMB).
