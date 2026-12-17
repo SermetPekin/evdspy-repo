@@ -70,10 +70,20 @@ def _records_to_df(payload: Any, empty_message: str) -> pd.DataFrame:
     return df
 
 
+# str.lower() turns Turkish capital "İ" into "i" + U+0307 (combining dot above),
+# so "İstatistik" would never match "istatistik". Drop the combining dot after
+# lowercasing, on both the query and the searched text.
+_COMBINING_DOT_ABOVE = "\u0307"
+
+
+def _fold(text: str) -> str:
+    return text.lower().replace(_COMBINING_DOT_ABOVE, "")
+
+
 def _filter_df_by_query(
     df: pd.DataFrame, query: str, columns: tuple[str, ...]
 ) -> pd.DataFrame:
-    tokens = [tok.lower() for tok in query.strip().split() if tok]
+    tokens = [_fold(tok) for tok in query.strip().split() if tok]
     if not tokens:
         return df.copy()
     searchable = [c for c in columns if c in df.columns]
@@ -85,6 +95,7 @@ def _filter_df_by_query(
         .astype(str)
         .agg(" ".join, axis=1)
         .str.lower()
+        .str.replace(_COMBINING_DOT_ABOVE, "", regex=False)
     )
     mask = pd.Series(True, index=df.index)
     for tok in tokens:
