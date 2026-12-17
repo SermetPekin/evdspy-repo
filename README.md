@@ -1,4 +1,5 @@
-[![CI](https://github.com/SermetPekin/evdspy-repo/actions/workflows/ci.yml/badge.svg)](https://github.com/SermetPekin/evdspy-repo/actions/workflows/ci.yml)
+[![CI (Ubuntu & Windows, py3.10 & 3.15)](https://github.com/SermetPekin/evdspy-repo/actions/workflows/ci.yml/badge.svg)](https://github.com/SermetPekin/evdspy-repo/actions/workflows/ci.yml)
+
 [![PyPI](https://img.shields.io/pypi/v/evdspy)](https://img.shields.io/pypi/v/evdspy)
 [![Supported Python Versions](https://img.shields.io/pypi/pyversions/evdspy)](https://pypi.org/project/evdspy/)
 [![Downloads](https://static.pepy.tech/badge/evdspy)](https://pepy.tech/project/evdspy)
