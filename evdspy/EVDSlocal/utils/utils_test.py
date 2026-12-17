@@ -21,7 +21,8 @@ def get_api_key():
 
 
 def key_valid():
-    return isinstance(get_api_key(), str) and len(get_api_key()) == 10
+    key = get_api_key()
+    return isinstance(key, str) and bool(key.strip())
 
 
 def is_df(df: Any):
@@ -36,12 +37,14 @@ reason_gth = "passing when github Actions "
 
 if pytest is not None:
     skip_if_gthub = pytest.mark.skipif(
-        gth_testing, reason=reason_gth
+        gth_testing(), reason=reason_gth
     )
 
-    skip_if_not_keyvalid = pytest.mark.skipif(
-        key_valid(), reason='No Api key Valid provided'
-    )
+    def skip_if_not_keyvalid(fn):
+        marked = pytest.mark.skipif(
+            not key_valid(), reason="EVDS_API_KEY not configured"
+        )(fn)
+        return pytest.mark.live(marked)
 else:
     def _noop_decorator(fn):
         return fn

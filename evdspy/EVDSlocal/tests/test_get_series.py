@@ -61,7 +61,7 @@ def get_options():
     }
 
 
-            
+@skip_if_not_keyvalid
 def test_get_series_2(capsys):
         for _ in range(2) :
             kw = get_options()

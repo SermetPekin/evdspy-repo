@@ -5,7 +5,6 @@ from evdspy.EVDSlocal.index_requests.get_series_indexes import (
     default_end_date_fnc,
     get_series,
 )
-from evdspy.EVDSlocal.utils.utils_general import get_env_api_key
 from evdspy.EVDSlocal.utils.utils_test import (
     ApiClassWhileTesting,
     get_api_key_file,
@@ -57,6 +56,7 @@ def test_config_splits(capsys):
         u2 = RequestConfig(answer) 
         assert u2.index == u1.index 
 
+@pytest.mark.skipif(get_api_key_file(deep=7) is None, reason="Local test key file not available")
 @skip_if_gthub
 def test_get_apikey_while_testing():
 
@@ -64,6 +64,7 @@ def test_get_apikey_while_testing():
     assert a
 
 
+@pytest.mark.skipif(get_api_key_file(deep=8) is None, reason="Local test key file not available")
 @skip_if_gthub
 def test_get_api_key_file(capsys):
     with capsys.disabled():
@@ -72,6 +73,7 @@ def test_get_api_key_file(capsys):
         assert api_key_file is not None
 
 
+@pytest.mark.skipif(get_api_key_file(deep=7) is None, reason="Local test key file not available")
 @skip_if_gthub
 def test_ApiClassWhileTesting(capsys):
     with capsys.disabled():
@@ -81,11 +83,10 @@ def test_ApiClassWhileTesting(capsys):
 
 
 @skip_if_not_keyvalid
-@skip_if_gthub
 def test_get_series_bridge(capsys):
     with capsys.disabled():
         df = get_series(
-            "bie_gsyhgycf", cache=False, api_key=get_env_api_key(check=True)
+            "bie_gsyhhrccar", cache=False
         )
         assert is_df(df)
 
@@ -93,23 +94,17 @@ def test_get_series_bridge(capsys):
 @skip_if_not_keyvalid
 def test_get_diff_series(capsys):
     with capsys.disabled():
-        template = """TP_GSYIH01_GY_CF
-        TP_GSYIH02_GY_CF
-        TP_GSYIH03_GY_CF
-        TP_GSYIH04_GY_CF
-        TP_GSYIH05_GY_CF
-        TP_GSYIH06_GY_CF
-        TP_GSYIH07_GY_CF
-        TP_GSYIH08_GY_CF
-        TP_GSYIH09_GY_CF
-        TP_GSYIH10_GY_CF
-        TP_GSYIH11_GY_CF
-        TP_GSYIH14_GY_CF
-        TP_GSYIH15_GY_CF
-        TP_GSYIH16_GY_CF
+        template = """TP_GSYIH20_BY_B1GQ
+        TP_GSYIH20_BY_P311
+        TP_GSYIH20_BY_P312
+        TP_GSYIH20_BY_P32
+        TP_GSYIH20_BY_P51G
+        TP_GSYIH20_BY_P52
+        TP_GSYIH20_BY_P6
+        TP_GSYIH20_BY_P7
         """
         df = get_series(
-            template, debug=False, cache=False, api_key=get_env_api_key(check=True)
+            template, debug=False, cache=False
         )
         assert is_df(df)
 
@@ -131,10 +126,10 @@ def test_template_series(capsys):
 @skip_if_not_keyvalid
 def test_a(capsys):
     with capsys.disabled():
-        balance_of_pay1 = "TP.ODEMGZS.BDTTOPLAM", "TP.ODEMGZS.ABD"
+        balance_of_pay1 = "TP.DK.USD.A.YTL", "TP.DK.EUR.A.YTL"
         balance_of_pay2 = """
-        TP.ODEMGZS.BDTTOPLAM #
-        TP.ODEMGZS.ABD #
+        TP.DK.USD.A.YTL #
+        TP.DK.EUR.A.YTL #
         """
         a1 = get_series(balance_of_pay1, debug=True)
         a2 = get_series(balance_of_pay2, debug=True)
@@ -202,7 +197,7 @@ def test_pickles():
 @skip_if_not_keyvalid
 def test_get_series2(capsys):
     with capsys.disabled():
-        df = get_series("TP.ODEMGZS.BDTTOPLAM", cache=False)
+        df = get_series("TP.ODEMGZS.ABD", cache=False)
         assert isinstance(df, pd.DataFrame)
 
 
@@ -233,7 +228,7 @@ def test_get_series(capsys):
         end_date = "01-01-2100"
         cache = True
         df = get_series(
-            index, start_date, end_date, cache, api_key=ApiClassWhileTesting()()
+            index, start_date, end_date, cache=cache
         )
         print(df)
         assert is_df(df)
@@ -328,20 +323,14 @@ def test_mixedcase_get_series(capsys):
 @skip_if_not_keyvalid
 def test_gets_upper(capsys):
     with capsys.disabled():
-        template = """TP_GSYIH01_GY_CF
-                tp_gsyih02_gy_cf
-                tp_gsyih03_gy_cf
-                tp_gsyih04_gy_cf
-                tp_gsyih05_GY_CF
-                TP_GSYIH06_GY_CF
-                TP_GSYIH07_GY_CF
-                TP_GSYIH08_GY_CF
-                TP_GSYIH09_GY_CF
-                TP_GSYIH10_GY_CF
-                TP_GSYIH11_GY_CF
-                TP_GSYIH14_GY_CF
-                TP_GSYIH15_GY_CF
-                TP_GSYIH16_GY_CF
+        template = """TP_GSYIH20_BY_B1GQ
+                tp_gsyih20_by_p311
+                tp_gsyih20_by_P312
+                TP_GSYIH20_BY_p32
+                Tp_Gsyih20_By_P51G
+                TP_GSYIH20_BY_P52
+                TP_GSYIH20_BY_P6
+                TP_GSYIH20_BY_P7
         """
         df = get_series(template)
         assert is_df(df)
