@@ -70,10 +70,14 @@ def _records_to_df(payload: Any, empty_message: str) -> pd.DataFrame:
     return df
 
 
+def _normalize_search_text(text: str) -> str:
+    return text.lower().replace("i\u0307", "i").replace("\u0131", "i")
+
+
 def _filter_df_by_query(
     df: pd.DataFrame, query: str, columns: tuple[str, ...]
 ) -> pd.DataFrame:
-    tokens = [tok.lower() for tok in query.strip().split() if tok]
+    tokens = [_normalize_search_text(tok) for tok in query.strip().split() if tok]
     if not tokens:
         return df.copy()
     searchable = [c for c in columns if c in df.columns]
@@ -84,7 +88,7 @@ def _filter_df_by_query(
         .fillna("")
         .astype(str)
         .agg(" ".join, axis=1)
-        .str.lower()
+        .map(_normalize_search_text)
     )
     mask = pd.Series(True, index=df.index)
     for tok in tokens:
@@ -256,7 +260,7 @@ def search_datagroups(
     cache_ttl: CacheTTL = "daily",
     session: Optional[requests.Session] = None,
 ) -> pd.DataFrame:
-    """Search EVDS datagroups by keyword (case-insensitive, multi-word)."""
+    """Search datagroups by keyword, treating Turkish dotted and dotless I alike."""
     df = get_datagroups(
         category_id=category_id,
         cache=cache,
@@ -305,6 +309,7 @@ def search_series(
     ----------
     query : str
         Case-insensitive search keywords (all space-separated tokens must match).
+        Turkish dotted and dotless I are treated alike.
     datagroup : str, optional
         If provided (e.g. ``'bie_tukfiy2025'``), searches directly inside that datagroup's series list.
         Otherwise, first finds matching datagroups via ``search_datagroups`` (up to ``max_datagroups``)

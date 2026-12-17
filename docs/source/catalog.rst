@@ -46,6 +46,8 @@ Follows the official EVDS3 ``datagroups`` endpoint:
 ---------------------
 
 Case-insensitive, multi-word keyword search across datagroup codes, Turkish/English names, and notes.
+Both catalog searches treat ``I``, ``İ``, ``i``, and ``ı`` as equivalent; other
+accented characters remain distinct from their unaccented counterparts.
 
 .. code-block:: python
 
