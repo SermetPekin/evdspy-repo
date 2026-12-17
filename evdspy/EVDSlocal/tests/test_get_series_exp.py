@@ -2,6 +2,7 @@ import pandas as pd
 
 from evdspy import get_series_exp
 from evdspy.EVDSlocal.index_requests.get_series_indexes_exp import Result
+from evdspy.EVDSlocal.utils.utils_test import skip_if_not_keyvalid
 
 index1 = "TP.GSYIH20.BY.B1GQ"
 index2 = "TP.GSYIH20.BY.P311"
@@ -34,6 +35,7 @@ def fnc(item: Any) -> Result:
 
 DF = pd.DataFrame
 
+@skip_if_not_keyvalid
 def test_get_series_exp(capsys):
         items = [index1, index2, indexes, index_table]
 

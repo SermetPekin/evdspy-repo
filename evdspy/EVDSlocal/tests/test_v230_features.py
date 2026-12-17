@@ -35,6 +35,7 @@ from evdspy.EVDSlocal.index_requests.get_series_indexes_utils import (
 from evdspy.EVDSlocal.index_requests.user_requests.Request_config import RequestConfig
 from evdspy.EVDSlocal.index_requests.user_requests.Url_builder import UrlBuilder
 from evdspy.EVDSlocal.requests_.json_cache import JsonDiskCache, _is_entry_fresh
+from evdspy.EVDSlocal.utils import utils_test
 
 
 class _FakeResponse(requests.Response):
@@ -65,6 +66,26 @@ def _setup_auth(monkeypatch, key: str = "V230_TEST_API_KEY"):
     )
     if key is not None:
         monkeypatch.setenv("EVDS_API_KEY", key)
+
+
+@pytest.mark.parametrize(
+    ("key", "should_skip"),
+    [(None, True), ("   ", True), ("short", False), ("long-test-key", False)],
+)
+def test_live_test_guard_marks_and_skips_without_key(monkeypatch, key, should_skip):
+    monkeypatch.setattr(utils_test, "get_api_key", lambda: key)
+
+    @utils_test.skip_if_not_keyvalid
+    def example():
+        pass
+
+    marks = {mark.name: mark for mark in example.pytestmark}
+    assert marks["skipif"].args == (should_skip,)
+    assert "live" in marks
+
+
+def test_github_skip_condition_is_a_boolean():
+    assert isinstance(utils_test.skip_if_gthub.mark.args[0], bool)
 
 
 # ---------------------------------------------------------------------------
