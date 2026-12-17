@@ -388,24 +388,60 @@ def test_catalog_categories_datagroups_and_search(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "query",
-    ["İstatistik", "istatistik", "ISTATISTIK", "Yurt İçi Üretici", "YURT İÇİ"],
+    ("query", "expected"),
+    [
+        ("IŞIK", ["upper", "lower"]),
+        ("ışık", ["upper", "lower"]),
+        ("KÜÇÜK", ["upper", "lower"]),
+        ("i\u0307statistik", ["upper", "lower"]),
+        ("İSTATİSTİK küçük", ["upper", "lower"]),
+        ("ARI", ["dotted", "dotless"]),
+        ("kucuk", []),
+        ("zebra", ["plain"]),
+    ],
 )
-def test_search_handles_turkish_dotted_capital_i(query):
-    from evdspy.EVDSlocal.index_requests.catalog import _filter_df_by_query
-
-    df = pd.DataFrame(
-        {
-            "DATAGROUP_CODE": ["bie_a", "bie_b", "bie_c"],
-            "DATAGROUP_NAME": [
-                "Yurt İçi Üretici Fiyat İstatistikleri",
-                "yurt içi üretici fiyat istatistikleri",
-                "Döviz Kurları",
-            ],
-        }
+def test_catalog_search_turkish_casing(monkeypatch, query, expected):
+    names = [
+        ("upper", "IŞIK KÜÇÜK İSTATİSTİK"),
+        ("lower", "ışık küçük istatistik"),
+        ("dotted", "ari"),
+        ("dotless", "arı"),
+        ("marked", "z\u0307ebra"),
+        ("plain", "zebra"),
+    ]
+    groups = pd.DataFrame(
+        [{"DATAGROUP_CODE": code, "DATAGROUP_NAME": name} for code, name in names]
     )
-    out = _filter_df_by_query(df, query, columns=("DATAGROUP_CODE", "DATAGROUP_NAME"))
-    assert list(out["DATAGROUP_CODE"]) == ["bie_a", "bie_b"]
+    series = [
+        {"SERIE_CODE": code, "SERIE_NAME": name} for code, name in names
+    ]
+    monkeypatch.setattr(
+        "evdspy.EVDSlocal.index_requests.catalog.get_datagroups",
+        lambda **kwargs: groups,
+    )
+    monkeypatch.setattr(
+        "evdspy.EVDSlocal.index_requests.catalog._fetch_catalog_json",
+        lambda *args, **kwargs: series,
+    )
+
+    assert search_datagroups(query)["DATAGROUP_CODE"].tolist() == expected
+    assert search_series(query, datagroup="test")["SERIE_CODE"].tolist() == expected
+
+
+def test_catalog_search_turkish_casing_in_automatic_discovery(monkeypatch):
+    groups = pd.DataFrame(
+        [{"DATAGROUP_CODE": "test", "DATAGROUP_NAME": "ışık"}]
+    )
+    monkeypatch.setattr(
+        "evdspy.EVDSlocal.index_requests.catalog.get_datagroups",
+        lambda **kwargs: groups,
+    )
+    monkeypatch.setattr(
+        "evdspy.EVDSlocal.index_requests.catalog._fetch_catalog_json",
+        lambda *args, **kwargs: [{"SERIE_CODE": "test", "SERIE_NAME": "ışık"}],
+    )
+
+    assert search_series("IŞIK")["SERIE_CODE"].tolist() == ["test"]
 
 
 # ---------------------------------------------------------------------------
