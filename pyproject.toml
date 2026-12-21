@@ -3,7 +3,7 @@
 
 [tool.poetry]
 name = "evdspy"
-version = "2.5.4"
+version = "2.5.5"
 description = "Lightweight Python SDK and Streamlit explorer (`evdspy ui` / `evdspy app`) for the Central Bank of the Republic of Türkiye (CBRT) EVDS3 API (https://evds3.tcmb.gov.tr/dokumanlar). Provides automatic pagination, period-start date parsing, metadata & catalog discovery, connection pooling with retries, and UTF-8 JSON caching."
 authors = ["Sermet Pekin <sermet.pekin@gmail.com>"]
 license = "MIT"
@@ -46,6 +46,7 @@ attrs = "^21.4.0"
 types-dataclasses = "^0.6.4"
 pre-commit = "^2.17.0"
 asv = "^0.5.1"
+filelock = ">=4.3.0"
 
 [tool.poetry.extras]
 jupyter = ["ipywidgets"]
