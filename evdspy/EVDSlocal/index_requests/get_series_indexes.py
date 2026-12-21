@@ -175,6 +175,10 @@ def get_series(
     resolved_end = normalize_date(
         default_end_date_fnc() if end_date is None else end_date
     )
+    if datetime.strptime(resolved_start, "%d-%m-%Y") > datetime.strptime(
+        resolved_end, "%d-%m-%Y"
+    ):
+        raise ValueError("start_date must be on or before end_date.")
 
     canonical_freq = normalize_frequency(frequency)
     aligned_start = align_date_to_frequency_start(resolved_start, canonical_freq)
