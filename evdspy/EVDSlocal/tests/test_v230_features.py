@@ -1,6 +1,6 @@
 """Offline unit tests for evdspy 2.3.0 features."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 import json
 import os
 import subprocess
@@ -606,6 +606,60 @@ def test_get_series_align_start_date_and_warning(caplog):
         )
     assert cfg_raw.start_date == "15-05-2024"
     assert any("align_start_date=True" in rec.message for rec in caplog.records)
+
+
+@pytest.mark.parametrize(
+    "start, end, frequency",
+    [
+        ("2024-02-29", "2024-02-01", "monthly"),
+        ("20-03-2024", "12-03-2024", "monthly"),
+        (date(2024, 5, 15), "2024-04-15", "quarterly"),
+        ("2024-06-30", date(2024, 1, 1), "semiannually"),
+        ("2024-12-31", "2024-01-01", "annually"),
+        ("2025-01-01", "2024-12-31", "daily"),
+    ],
+)
+@pytest.mark.parametrize("align", [True, False])
+def test_get_series_rejects_inverted_dates_before_alignment(start, end, frequency, align):
+    with pytest.raises(ValueError, match="start_date.*end_date"):
+        get_series(
+            "TP.DK.USD.A.YTL",
+            start_date=start,
+            end_date=end,
+            frequency=frequency,
+            align_start_date=align,
+            debug=True,
+        )
+
+
+@pytest.mark.parametrize(
+    "start, end, frequency, expected_start",
+    [
+        ("2024-02-29", "2024-02-29", "monthly", "01-02-2024"),
+        ("2024-03-12", "2024-03-20", "monthly", "01-03-2024"),
+        ("2024-05-15", "2024-06-01", "quarterly", "01-04-2024"),
+        ("2024-12-31", "2025-01-01", "annually", "01-01-2024"),
+        ("2024-03-12", "2024-03-12", "daily", "12-03-2024"),
+    ],
+)
+def test_get_series_aligns_valid_date_ranges(start, end, frequency, expected_start):
+    cfg = get_series(
+        "TP.DK.USD.A.YTL",
+        start_date=start,
+        end_date=end,
+        frequency=frequency,
+        align_start_date=True,
+        debug=True,
+    )
+    assert cfg.start_date == expected_start
+    assert cfg.end_date == pd.Timestamp(end).strftime("%d-%m-%Y")
+
+
+def test_get_series_rejects_inverted_default_dates(monkeypatch):
+    monkeypatch.setenv("START_DATE", "2024-03-20")
+    monkeypatch.setenv("END_DATE", "2024-03-12")
+    with pytest.raises(ValueError, match="start_date.*end_date"):
+        get_series("TP.DK.USD.A.YTL", frequency="monthly", align_start_date=True)
 
 
 def test_result_rename_columns_eng_tr_formula_and_duplicates():
