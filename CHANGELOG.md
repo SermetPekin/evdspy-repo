@@ -2,6 +2,10 @@
 
 All notable changes to `evdspy` are documented in this file.
 
+## [2.5.5] - 2026-12-21
+
+- **Date range validation before start alignment**: `get_series` / `get_series_exp` now raise `ValueError("start_date must be on or before end_date.")` for inverted ranges before `align_start_date` is applied.
+
 ## [2.5.1] - 2026-12-07
 
 - **Restored Streamlit web explorer (`evdspy ui` / `evdspy app`)**: Restored `evdspy/ui/` with `streamlit>=1.68.0` required on Python 3.11+ (while keeping all legacy `.cfg`, terminal `menu()`, `rich`, and pickle-cache removals from `v2.5.0`).
